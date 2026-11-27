@@ -603,3 +603,51 @@ input[type="number"] {
     display: none;
   }
 }
+
+/* Accounts dialog */
+.account-list,
+.plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s3);
+}
+
+.plan-list {
+  gap: var(--s1);
+  overflow-wrap: anywhere;
+}
+
+.account-item {
+  display: grid;
+  gap: var(--s1);
+}
+
+.account-id {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.account-label {
+  font-weight: 600;
+}
+
+.plan-action {
+  display: inline-block;
+  min-width: 4em;
+  color: var(--muted);
+}
+
+.snippet {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

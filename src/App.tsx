@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Avatar, accountClass } from "./Avatar";
 import { Settings } from "./Settings";
+import { Accounts } from "./Accounts";
 import { agoLabel, buildTree, percentLabel, resetLabel, resumeCommand, statusText } from "./tree";
 import type { Account, Host, Session, Snapshot, Subagent, UsageWindow } from "./types";
 
@@ -162,6 +163,7 @@ export default function App() {
   const now = useNow();
   const [showArchived, setShowArchived] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const tree = useMemo(() => buildTree(snap?.hosts ?? [], showArchived, now), [snap, showArchived, now]);
 
   return (
@@ -172,6 +174,9 @@ export default function App() {
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           보관 포함
         </label>
+        <button type="button" onClick={() => setAccountsOpen(true)}>
+          계정
+        </button>
         <button type="button" onClick={() => setSettingsOpen(true)}>
           설정
         </button>
@@ -218,6 +223,7 @@ export default function App() {
         ))}
       </main>
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
+      {accountsOpen && <Accounts onClose={() => setAccountsOpen(false)} />}
     </div>
   );
 }
