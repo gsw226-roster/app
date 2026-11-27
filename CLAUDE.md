@@ -16,7 +16,14 @@ Claude 세션을 한 화면에서 보는 개인용 데스크톱 앱. Mac과 Wind
 
 ## Agent verification
 
-이 레포에서 에이전트가 실제로 돌려 확인하는 명령은 구현하면서 채운다.
+Rust는 `~/.cargo/bin`이 PATH에 없을 수 있다. 빌드는 한 번에 하나만 돌린다(Mac 16GB).
+
+- Rust 단위 테스트: `cd src-tauri && cargo test`
+- 프런트 단위 테스트: `npx vitest run`
+- 프런트 빌드(타입 검사 포함): `npm run build`
+- 앱 디버그 빌드: `npm run tauri build -- --debug` → `src-tauri/target/debug/bundle/macos/roster.app`
+- 백엔드 스냅샷 확인: `<앱 실행 파일> dump` (한 번 수집해 JSON 출력. 대화 내용 일부가 섞이므로 저장소나 보고에 붙이지 않는다)
+- 테스트용 데이터 폴더: `ROSTER_DATA_DIR=<임시 폴더>`로 앱 데이터(설정, 사용량 파일) 위치를 바꾼다. `config.json`의 `paseoBin`에 호출 기록용 래퍼를 넣으면 Paseo 호출을 볼 수 있다.
 
 ## 이 레포 고유 규칙
 

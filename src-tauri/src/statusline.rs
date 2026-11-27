@@ -172,6 +172,10 @@ pub fn install_at(settings: &Path, new_cmd: &str) -> Result<SwapState, String> {
         .open(&backup)
         .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes))
         .map_err(|e| format!("백업 실패: {e}"))?;
+    // The backup must not be more readable than the original.
+    if let Ok(m) = std::fs::metadata(&real) {
+        let _ = std::fs::set_permissions(&backup, m.permissions());
+    }
     write_if_unchanged(&real, &bytes, out.as_bytes())?;
     let state = SwapState {
         settings_path: real.display().to_string(),
@@ -308,10 +312,18 @@ mod tests {
         unsafe { std::env::set_var("ROSTER_DATA_DIR", t.0.join("data")) };
         let settings = t.0.join("settings.json");
         std::fs::write(&settings, SAMPLE).unwrap();
+        #[cfg(unix)]
+        std::fs::set_permissions(&settings, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
         let st = install_at(&settings, "'/Apps/roster' statusline").unwrap();
         let after = std::fs::read_to_string(&settings).unwrap();
         assert!(after.contains("'/Apps/roster' statusline"));
         assert_eq!(std::fs::read_to_string(&st.backup_path).unwrap(), SAMPLE);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode(Path::new(&st.backup_path)), mode(&settings));
+        }
         // Installing again is a no-op.
         assert_eq!(install_at(&settings, "'/Apps/roster' statusline").unwrap().backup_path, st.backup_path);
         assert!(restore().unwrap());
