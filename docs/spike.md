@@ -105,7 +105,7 @@
 
 ### Paseo
 - `ls -a -g --json` 응답: Mac `--host 127.0.0.1:6767` 0.3초 14개(claude 10, claude-work 4), Windows(연결 문자열 파일) 2.6초 27개(claude 25, opencode 2). Windows도 이번에는 응답했다.
-- 새로 관측한 `status`: `error`(Windows). 지금까지 관측한 값은 `running`, `closed`, `error`.
+- 새로 관측한 `status`: `error`(Windows). Mac을 0.18.0으로 올린 뒤에는 0.17.5에서 `closed`였던 Mac 에이전트 13개가 `idle`로 나왔다(Windows 데몬 0.18.0은 계속 `closed`). 지금까지 관측한 값은 `running`, `idle`, `closed`, `error`. 앱은 `running`이 아닌 에이전트의 `inspect`/`logs`를 상태가 바뀔 때와 60초에 한 번만 다시 부른다.
 - Windows 항목의 `cwd`는 `~`로 줄지 않은 `C:\Users\...` 형식이다. 경로 구분자가 `\`다.
 - `inspect`는 Windows에서도 같은 필드(`Archived`, `UpdatedAt`, `PendingPermissions`, `ParentAgentId`)를 준다.
 - `paseo agent open`은 `--host`와 `--server <server-id>`를 받는다(`--help` 확인).

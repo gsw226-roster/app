@@ -227,9 +227,18 @@ fn task_from_assistant(msg: &Value) -> Option<String> {
 }
 
 pub fn read_transcript(p: &Path) -> TranscriptInfo {
+    let info = read_transcript_with(p, 256 * 1024);
+    if info.model.is_some() && info.task.is_some() {
+        return info;
+    }
+    // Large tool output or attachments can push the last assistant line further back.
+    read_transcript_with(p, 4 * 1024 * 1024)
+}
+
+fn read_transcript_with(p: &Path, tail_bytes: u64) -> TranscriptInfo {
     let mut info = TranscriptInfo::default();
     let head = read_range(p, false, 64 * 1024);
-    let tail = read_range(p, true, 256 * 1024);
+    let tail = read_range(p, true, tail_bytes);
     for text in [&head, &tail] {
         for line in text.lines() {
             let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
@@ -371,7 +380,22 @@ pub fn resolve_account(sid: &str, owner_uuid: Option<&str>, inp: &LocalInput) ->
 
 /// Every session that is registered (running) or whose transcript changed in the last 24 h.
 /// Keyed by Claude session id, so a shared `projects` folder yields one entry per session.
-pub fn collect_sessions(inp: &LocalInput) -> HashMap<String, Session> {
+/// Parsed transcripts keyed by path, reused while (mtime, size) stays the same.
+pub type TranscriptCache = HashMap<PathBuf, ((u64, u64), TranscriptInfo)>;
+
+fn cached_transcript(cache: &mut TranscriptCache, f: &Path, mtime: Option<u64>) -> TranscriptInfo {
+    let key = (mtime.unwrap_or(0), fs::metadata(f).map(|m| m.len()).unwrap_or(0));
+    match cache.get(f) {
+        Some((k, info)) if *k == key => info.clone(),
+        _ => {
+            let info = read_transcript(f);
+            cache.insert(f.to_path_buf(), (key, info.clone()));
+            info
+        }
+    }
+}
+
+pub fn collect_sessions(inp: &LocalInput, cache: &mut TranscriptCache) -> HashMap<String, Session> {
     let mut out = HashMap::new();
     for root in project_roots(inp.dirs) {
         let Ok(rd) = fs::read_dir(&root) else { continue };
@@ -389,7 +413,7 @@ pub fn collect_sessions(inp: &LocalInput) -> HashMap<String, Session> {
                 if !alive && !recent {
                     continue;
                 }
-                let t = read_transcript(&f);
+                let t = cached_transcript(cache, &f, mtime);
                 let cwd = reg.map(|r| r.cwd.clone()).filter(|c| !c.is_empty()).or(t.cwd.clone()).unwrap_or_default();
                 if inp.hidden_prefixes.iter().any(|h| Path::new(&cwd).starts_with(h)) {
                     continue;
@@ -431,7 +455,9 @@ pub mod tests {
     pub struct TempDir(pub PathBuf);
     impl TempDir {
         pub fn new(tag: &str) -> Self {
-            let p = std::env::temp_dir().join(format!("roster-test-{tag}-{}-{}", std::process::id(), now_ms()));
+            static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let p = std::env::temp_dir().join(format!("roster-test-{tag}-{}-{n}", std::process::id()));
             fs::create_dir_all(&p).unwrap();
             TempDir(fs::canonicalize(&p).unwrap())
         }
@@ -491,7 +517,7 @@ pub mod tests {
         let history = HistoryCache::default().lookup(&dirs);
         let alive: HashSet<u32> = [4242].into();
         let inp = LocalInput { dirs: &dirs, registered: &registered, history: &history, alive: &alive, hidden_prefixes: &[], now: now_ms() };
-        let s = collect_sessions(&inp);
+        let s = collect_sessions(&inp, &mut TranscriptCache::new());
         assert_eq!(s.len(), 4, "no duplicates from the shared folder");
         assert_eq!(s["s-reg"].account.as_deref(), Some("work"), "sessions/ wins over owner uuid");
         assert_eq!(s["s-hist"].account.as_deref(), Some("work"), "history.jsonl wins over owner uuid");
@@ -520,9 +546,9 @@ pub mod tests {
         let alive = HashSet::new();
         let hidden = [PathBuf::from("/fake")];
         let inp = LocalInput { dirs: &dirs, registered: &reg, history: &hist, alive: &alive, hidden_prefixes: &hidden, now: now_ms() };
-        assert!(collect_sessions(&inp).is_empty());
+        assert!(collect_sessions(&inp, &mut TranscriptCache::new()).is_empty());
         let inp = LocalInput { hidden_prefixes: &[], now: now_ms() + RECENT_MS * 2, ..inp };
-        assert!(collect_sessions(&inp).is_empty(), "older than 24 h and not running");
+        assert!(collect_sessions(&inp, &mut TranscriptCache::new()).is_empty(), "older than 24 h and not running");
     }
 
     #[test]

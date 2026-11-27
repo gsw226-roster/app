@@ -13,6 +13,9 @@ const MAX_BACKOFF: Duration = Duration::from_secs(60);
 const LS_TIMEOUT: Duration = Duration::from_secs(12);
 const DETAIL_TIMEOUT: Duration = Duration::from_secs(10);
 const DETAIL_PARALLEL: usize = 4;
+const SETTLED_REFRESH_MS: u64 = 60_000;
+/// A remote call takes about 2 s, so settled remote agents are refreshed less often.
+const SETTLED_REFRESH_REMOTE_MS: u64 = 300_000;
 
 pub fn endpoint(h: &HostConfig) -> Result<Endpoint, String> {
     if let Some(host) = h.host.as_ref().filter(|s| !s.trim().is_empty()) {
@@ -30,8 +33,18 @@ pub fn endpoint(h: &HostConfig) -> Result<Endpoint, String> {
 #[derive(Clone)]
 struct Detail {
     status_raw: String,
+    fetched_at: u64,
     inspect: Option<Inspect>,
     task: Option<String>,
+}
+
+/// Running agents every poll; others when their status changes or at most once per `SETTLED_REFRESH`.
+/// Paseo 0.18 reports finished agents as `idle`, so "not closed" alone would refetch everything.
+fn needs_detail(prev: Option<&Detail>, status: &str, now: u64, settled_ms: u64) -> bool {
+    match prev {
+        None => true,
+        Some(d) => status == "running" || d.status_raw != status || now.saturating_sub(d.fetched_at) >= settled_ms,
+    }
 }
 
 /// State kept between polls of one host.
@@ -50,7 +63,8 @@ impl HostPoller {
         }
     }
 
-    pub fn poll(&mut self, cfg: &HostConfig, bin: &str) -> Host {
+    /// `publish` receives the list as soon as `ls` returns, before the slower per-agent details.
+    pub fn poll(&mut self, cfg: &HostConfig, bin: &str, mut publish: impl FnMut(Host)) -> Host {
         let mut host = Host {
             id: cfg.id.clone(),
             label: cfg.label.clone(),
@@ -75,56 +89,56 @@ impl HostPoller {
         self.failures = 0;
         host.connected = true;
         let items: Vec<_> = items.into_iter().filter(|i| paseo::is_claude(&i.provider)).collect();
+        host.sessions = self.sessions(cfg, &items);
+        publish(host.clone());
 
-        // Details for agents that are not closed, or whose status changed since last fetch.
-        let need: Vec<String> = items
-            .iter()
-            .filter(|i| i.status != "closed" || self.details.get(&i.id).is_none_or(|d| d.status_raw != i.status))
-            .map(|i| i.id.clone())
-            .collect();
+        let now = now_ms();
+        let settled = if cfg.local { SETTLED_REFRESH_MS } else { SETTLED_REFRESH_REMOTE_MS };
+        let need: Vec<&paseo::LsItem> =
+            items.iter().filter(|i| needs_detail(self.details.get(&i.id), &i.status, now, settled)).collect();
+        let secrets: Vec<&str> = if ep.secret { vec![ep.host.as_str()] } else { vec![] };
         for chunk in need.chunks(DETAIL_PARALLEL) {
-            let fetched: Vec<(String, Detail)> = std::thread::scope(|s| {
+            let fetched: Vec<_> = std::thread::scope(|s| {
                 let hs: Vec<_> = chunk
                     .iter()
-                    .map(|id| {
-                        let ep = ep.clone();
+                    .map(|i| {
+                        let (ep, secrets) = (&ep, &secrets);
                         s.spawn(move || {
-                            let inspect = paseo::run(bin, &ep, &PaseoCmd::Inspect(id.clone()), DETAIL_TIMEOUT)
+                            let inspect = paseo::run(bin, ep, &PaseoCmd::Inspect(i.id.clone()), DETAIL_TIMEOUT)
                                 .ok()
                                 .and_then(|o| paseo::parse_inspect(&o.stdout));
-                            let task = paseo::run(bin, &ep, &PaseoCmd::Logs(id.clone()), DETAIL_TIMEOUT)
+                            let task = paseo::run(bin, ep, &PaseoCmd::Logs(i.id.clone()), DETAIL_TIMEOUT)
                                 .ok()
                                 .and_then(|o| paseo::current_task(&o.stdout))
-                                .map(|t| paseo::redact(&t, &if ep.secret { vec![ep.host.as_str()] } else { vec![] }));
-                            (id.clone(), inspect, task)
+                                .map(|t| paseo::redact(&t, secrets));
+                            (*i, inspect, task)
                         })
                     })
                     .collect();
-                hs.into_iter().filter_map(|h| h.join().ok()).map(|(id, inspect, task)| (id, inspect, task)).collect::<Vec<_>>()
-            })
-            .into_iter()
-            .map(|(id, inspect, task)| {
-                let status_raw = items.iter().find(|i| i.id == id).map(|i| i.status.clone()).unwrap_or_default();
-                (id, Detail { status_raw, inspect, task })
-            })
-            .collect();
-            for (id, d) in fetched {
-                // Keep the previous detail when this fetch failed, so a slow host does not blank fields.
-                let prev = self.details.get(&id).cloned();
+                hs.into_iter().filter_map(|h| h.join().ok()).collect()
+            });
+            for (i, inspect, task) in fetched {
+                // Keep the previous values when this fetch failed, so a slow host does not blank fields.
+                let prev = self.details.remove(&i.id);
                 let d = Detail {
-                    inspect: d.inspect.or(prev.as_ref().and_then(|p| p.inspect.clone())),
-                    task: d.task.or(prev.and_then(|p| p.task)),
-                    status_raw: d.status_raw,
+                    status_raw: i.status.clone(),
+                    fetched_at: now,
+                    inspect: inspect.or(prev.as_ref().and_then(|p| p.inspect.clone())),
+                    task: task.or(prev.and_then(|p| p.task)),
                 };
-                self.details.insert(id, d);
+                self.details.insert(i.id.clone(), d);
             }
         }
         let live: HashSet<&str> = items.iter().map(|i| i.id.as_str()).collect();
         self.details.retain(|id, _| live.contains(id.as_str()));
+        host.sessions = self.sessions(cfg, &items);
+        host
+    }
 
+    fn sessions(&self, cfg: &HostConfig, items: &[paseo::LsItem]) -> Vec<Session> {
         let paseo_cfg = read_paseo_config();
         let home = home();
-        host.sessions = items
+        items
             .iter()
             .map(|i| {
                 let d = self.details.get(&i.id);
@@ -156,8 +170,7 @@ impl HostPoller {
                     subagents: vec![],
                 }
             })
-            .collect();
-        host
+            .collect()
     }
 }
 
@@ -176,6 +189,7 @@ pub fn newest_usage(a: Option<Usage>, b: Option<Usage>) -> Option<Usage> {
 #[derive(Default)]
 pub struct LocalState {
     history: HistoryCache,
+    transcripts: local::TranscriptCache,
 }
 
 impl LocalState {
@@ -185,14 +199,9 @@ impl LocalState {
         let alive = local::alive_pids(&pids);
         let history = self.history.lookup(dirs);
         let hidden: Vec<PathBuf> = vec![home().join(".aside")];
-        local::collect_sessions(&LocalInput {
-            dirs,
-            registered: &registered,
-            history: &history,
-            alive: &alive,
-            hidden_prefixes: &hidden,
-            now: now_ms(),
-        })
+        let inp = LocalInput { dirs, registered: &registered, history: &history, alive: &alive, hidden_prefixes: &hidden, now: now_ms() };
+        // ponytail: cache holds every transcript read since launch (one entry per recent session), no eviction.
+        local::collect_sessions(&inp, &mut self.transcripts)
     }
 }
 
@@ -243,7 +252,7 @@ pub fn assemble(mut hosts: Vec<Host>, local: &mut LocalState, home: &Path) -> Sn
 /// One full synchronous pass, for `roster dump`.
 pub fn collect_once(cfg: &AppConfig) -> Snapshot {
     let hosts: Vec<Host> = std::thread::scope(|s| {
-        let hs: Vec<_> = cfg.hosts.iter().map(|h| s.spawn(|| HostPoller::default().poll(h, &cfg.paseo_bin))).collect();
+        let hs: Vec<_> = cfg.hosts.iter().map(|h| s.spawn(|| HostPoller::default().poll(h, &cfg.paseo_bin, |_| {}))).collect();
         hs.into_iter().filter_map(|h| h.join().ok()).collect()
     });
     assemble(hosts, &mut LocalState::default(), &home())
@@ -296,7 +305,7 @@ mod tests {
     fn missing_connection_file_is_disconnected_not_a_crash() {
         let cfg = HostConfig { id: "windows".into(), label: "Windows".into(), host_file: Some("/nonexistent/roster/offer".into()), ..Default::default() };
         let mut p = HostPoller::default();
-        let h = p.poll(&cfg, "/nonexistent/paseo");
+        let h = p.poll(&cfg, "/nonexistent/paseo", |_| {});
         assert!(!h.connected);
         assert_eq!(h.error.as_deref(), Some("연결 파일이 없습니다"));
         assert_eq!(p.failures, 1);
@@ -306,8 +315,20 @@ mod tests {
     #[test]
     fn unreachable_binary_marks_only_that_host() {
         let cfg = HostConfig { id: "mac".into(), label: "Mac".into(), host: Some("127.0.0.1:1".into()), local: true, ..Default::default() };
-        let h = HostPoller::default().poll(&cfg, "/nonexistent/paseo");
+        let h = HostPoller::default().poll(&cfg, "/nonexistent/paseo", |_| {});
         assert!(!h.connected && h.error.is_some());
+    }
+
+    #[test]
+    fn detail_refresh_rule() {
+        let d = |st: &str, at| Detail { status_raw: st.into(), fetched_at: at, inspect: None, task: None };
+        let m = SETTLED_REFRESH_MS;
+        assert!(needs_detail(None, "idle", 0, m));
+        assert!(needs_detail(Some(&d("running", 100)), "running", 101, m));
+        assert!(!needs_detail(Some(&d("idle", 100)), "idle", 101, m));
+        assert!(needs_detail(Some(&d("running", 100)), "idle", 101, m), "status changed");
+        assert!(needs_detail(Some(&d("closed", 100)), "closed", 100 + m, m));
+        assert!(!needs_detail(Some(&d("closed", 100)), "closed", 100 + m, SETTLED_REFRESH_REMOTE_MS));
     }
 
     #[test]

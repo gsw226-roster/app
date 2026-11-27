@@ -103,7 +103,9 @@ fn start_collectors(app: AppHandle, cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<M
             loop {
                 let c = cfg.read().unwrap().clone();
                 let Some(hc) = c.hosts.iter().find(|h| h.id == id) else { return };
-                let host = poller.poll(hc, &c.paseo_bin);
+                let host = poller.poll(hc, &c.paseo_bin, |early| {
+                    hosts.lock().unwrap().insert(id.clone(), early);
+                });
                 hosts.lock().unwrap().insert(id.clone(), host);
                 std::thread::sleep(poller.next_delay());
             }
