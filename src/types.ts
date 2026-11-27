@@ -56,10 +56,18 @@ export interface Account {
   usage: Usage | null;
 }
 
+/** Another host's git sync file. */
+export interface SyncedHost {
+  hostId: string;
+  writtenAt: number;
+  accounts: Account[];
+}
+
 export interface Snapshot {
   hosts: Host[];
   accounts: Account[];
   takenAt: number;
+  synced: SyncedHost[];
 }
 
 export interface NotifyConfig {
@@ -78,10 +86,16 @@ export interface HostConfig {
   local: boolean;
 }
 
+export interface SyncConfig {
+  enabled: boolean;
+  repo: string;
+}
+
 export interface AppConfig {
   paseoBin: string;
   hosts: HostConfig[];
   notify: NotifyConfig;
+  sync: SyncConfig;
 }
 
 export interface SwapState {

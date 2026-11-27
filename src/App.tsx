@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Avatar, accountClass } from "./Avatar";
 import { Settings } from "./Settings";
-import { agoLabel, buildTree, percentLabel, resetLabel, resumeCommand, statusText } from "./tree";
+import { agoLabel, buildTree, hostCountLabel, percentLabel, resetLabel, resumeCommand, statusText, syncLabel } from "./tree";
 import type { Account, Host, Session, Snapshot, Subagent, UsageWindow } from "./types";
 
 const POLL_MS = 2000;
@@ -128,9 +128,12 @@ function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accoun
               Paseo에서 열기
             </button>
           ) : (
-            <button type="button" onClick={copy} title={command ?? ""}>
-              재개 명령 복사
-            </button>
+            // A synced session from another host resumes there, not here.
+            host.local && (
+              <button type="button" onClick={copy} title={command ?? ""}>
+                재개 명령 복사
+              </button>
+            )
           )}
         </div>
       </div>
@@ -185,37 +188,46 @@ export default function App() {
 
       <main className="tree">
         {!snap && <p className="empty">세션을 불러오는 중입니다.</p>}
-        {tree.map(({ host, folders, shown, paseo, terminal }) => (
-          <section key={host.id} className="host" aria-label={host.label}>
-            <h2 className="host-head">
-              <span className={`conn ${host.connected ? "is-on" : "is-off"}`} aria-hidden="true" />
-              <span className="host-name">{host.label}</span>
-              <span className="host-count">
-                {host.connected
-                  ? `${shown}개 표시 · Paseo ${paseo}개${terminal ? ` · 터미널 ${terminal}개` : ""}`
-                  : host.error === "확인 중"
-                    ? "확인 중"
-                    : "연결 안 됨"}
-              </span>
-              {!host.connected && host.error && host.error !== "확인 중" && <span className="host-error">{host.error}</span>}
-              {!host.local && host.connected && <span className="host-hint">Paseo 정보만</span>}
-            </h2>
-            {host.connected && folders.length === 0 && <p className="empty">최근 24시간 안에 활동한 세션이 없습니다. 보관 포함을 켜면 전체를 봅니다.</p>}
-            {folders.map((f) => (
-              <div key={f.path} className="folder">
-                <h3 className="folder-head" title={f.path}>
-                  <span className="folder-name">{f.label}</span>
-                  <span className="folder-path mono">{f.path}</span>
-                </h3>
-                <ul className="sessions">
-                  {f.sessions.map((s) => (
-                    <SessionRow key={s.key} host={host} s={s} accounts={snap?.accounts ?? []} now={now} />
+        {tree.map((node) => {
+          const { host, folders } = node;
+          const synced = snap?.synced.find((x) => x.hostId === host.id);
+          return (
+            <section key={host.id} className="host" aria-label={host.label}>
+              <h2 className="host-head">
+                <span className={`conn ${host.connected ? "is-on" : "is-off"}`} aria-hidden="true" />
+                <span className="host-name">{host.label}</span>
+                <span className="host-count">{hostCountLabel(node)}</span>
+                {!host.connected && host.error && host.error !== "확인 중" && <span className="host-error">{host.error}</span>}
+                {synced ? (
+                  <span className="host-hint">{syncLabel(synced.writtenAt, now)}</span>
+                ) : (
+                  !host.local && host.connected && <span className="host-hint">Paseo 정보만</span>
+                )}
+              </h2>
+              {synced && synced.accounts.length > 0 && (
+                <div className="accounts host-accounts">
+                  {synced.accounts.map((a) => (
+                    <AccountCard key={a.label} a={a} now={now} />
                   ))}
-                </ul>
-              </div>
-            ))}
-          </section>
-        ))}
+                </div>
+              )}
+              {host.connected && folders.length === 0 && <p className="empty">최근 24시간 안에 활동한 세션이 없습니다. 보관 포함을 켜면 전체를 봅니다.</p>}
+              {folders.map((f) => (
+                <div key={f.path} className="folder">
+                  <h3 className="folder-head" title={f.path}>
+                    <span className="folder-name">{f.label}</span>
+                    <span className="folder-path mono">{f.path}</span>
+                  </h3>
+                  <ul className="sessions">
+                    {f.sessions.map((s) => (
+                      <SessionRow key={s.key} host={host} s={s} accounts={snap?.accounts ?? []} now={now} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          );
+        })}
       </main>
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
     </div>

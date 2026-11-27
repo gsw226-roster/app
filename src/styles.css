@@ -603,3 +603,9 @@ input[type="number"] {
     display: none;
   }
 }
+
+/* Another host's plan usage from its sync file, inside the tree's own padding. */
+.accounts.host-accounts {
+  padding: 0;
+  margin-bottom: var(--s3);
+}

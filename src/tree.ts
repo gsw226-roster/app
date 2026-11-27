@@ -70,6 +70,20 @@ export function agoLabel(at: number, now: number): string {
   return `${Math.floor(h / 24)}일 전 기준`;
 }
 
+/** "동기화 N분 전 기준" for a host whose terminal sessions and usage come from its sync file. */
+export function syncLabel(writtenAt: number, now: number): string {
+  return `동기화 ${agoLabel(writtenAt, now)}`;
+}
+
+/** Count line of a host header. A disconnected host can still list sessions from its sync file. */
+export function hostCountLabel(n: HostNode): string {
+  const { host, shown, paseo, terminal } = n;
+  const term = terminal ? ` · 터미널 ${terminal}개` : "";
+  if (host.connected) return `${shown}개 표시 · Paseo ${paseo}개${term}`;
+  if (host.error === "확인 중") return "확인 중";
+  return `연결 안 됨${term}`;
+}
+
 export function percentLabel(w: UsageWindow | null | undefined): string {
   if (!w) return "정보 없음";
   return `${Math.round(w.usedPercentage)}%`;

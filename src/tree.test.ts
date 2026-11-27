@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agoLabel, buildTree, folderLabel, isVisible, percentLabel, resetLabel, resumeCommand, statusText } from "./tree";
+import { agoLabel, buildTree, folderLabel, hostCountLabel, isVisible, percentLabel, resetLabel, resumeCommand, statusText, syncLabel } from "./tree";
 import type { Host, Session } from "./types";
 
 const NOW = 1_800_000_000_000;
@@ -103,5 +103,22 @@ describe("labels", () => {
     expect(resumeCommand({ ...local, account: "main" }, accounts)).toBe("cd '/fake/it'\\''s' && claude --resume sess-1");
     expect(resumeCommand(local, accounts)).toBe("cd '/fake/it'\\''s' && CLAUDE_CONFIG_DIR='/h/.claude-work' claude --resume sess-1");
     expect(resumeCommand({ ...local, account: null }, accounts)).toBe("cd '/fake/it'\\''s' && claude --resume sess-1");
+  });
+});
+
+describe("synced hosts", () => {
+  it("labels the sync file age", () => {
+    expect(syncLabel(NOW - 12 * 60000, NOW)).toBe("동기화 12분 전 기준");
+    expect(syncLabel(NOW, NOW)).toBe("동기화 방금 전 기준");
+  });
+
+  it("counts synced terminal sessions under a disconnected host", () => {
+    const off = { connected: false, error: "응답 없음", local: false, id: "windows" };
+    const [n] = buildTree([host([s({ key: "t", source: "local", agentId: null })], off)], false, NOW);
+    expect(n.folders.flatMap((f) => f.sessions).map((x) => x.key)).toEqual(["t"]);
+    expect(hostCountLabel(n)).toBe("연결 안 됨 · 터미널 1개");
+    expect(hostCountLabel(buildTree([host([], off)], false, NOW)[0])).toBe("연결 안 됨");
+    expect(hostCountLabel(buildTree([host([], { ...off, error: "확인 중" })], false, NOW)[0])).toBe("확인 중");
+    expect(hostCountLabel(buildTree([host([s({})])], false, NOW)[0])).toBe("1개 표시 · Paseo 1개");
   });
 });
