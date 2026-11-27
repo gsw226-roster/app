@@ -1,0 +1,100 @@
+# 1단계 실측 기록
+
+측정: 2026-11-28 01:05~01:15 KST, Mac (Paseo CLI 0.17.5, Claude Code 2.1.332). 실행 중인 Paseo 에이전트는 이 작업 자신의 에이전트 하나뿐이었다. 다른 에이전트와 세션에는 조회만 했다.
+
+## 1. Paseo CLI
+
+### `paseo ls -a -g --json`
+- 배열. 항목 필드: `id`, `shortId`, `name`, `provider`, `thinking`, `status`, `cwd`, `created`, `background`, `labels`, `workspaceId`.
+- `provider`는 `claude/<model>`, `claude-work/<model>`, 모델 없는 `claude`도 있다.
+- `cwd`는 `~/...`로 줄인 경로다. `created`는 "1 days ago" 같은 상대 문자열이라 시각 계산에 쓸 수 없다.
+- 보관 여부 필드가 없다. 보관 여부와 시각은 `inspect`에서 얻는다.
+- Mac: `-a` 13개, 기본(보관 제외) 3개. 응답 0.3초.
+- 관측한 `status` 값: `running`, `closed`. 그 밖의 값(`idle` 등)은 이번에 관측하지 못했다(미확인). 앱은 모르는 값을 그대로 보여 준다.
+
+### `paseo inspect <id> --json`
+- 필드: `Id`, `Name`, `Provider`(모델 없이 `claude`), `Model`, `Thinking`, `Status`, `Archived`, `ArchivedAt`, `Mode`, `Cwd`(전체 경로), `CreatedAt`, `UpdatedAt`(ISO 시각), `LastUsage`, `Capabilities`, `AvailableModes`, `PendingPermissions`(배열), `Worktree`, `ParentAgentId`.
+- `LastUsage`: 실행 중인 에이전트에서 `{InputTokens:0, OutputTokens:0, CachedTokens:0, CostUsd:0}`. 실제로 대화가 오간 뒤에도 0이었다. 종료된 에이전트는 `null`. **비용 원본으로 믿을 수 없다.** 값이 0보다 클 때만 쓴다.
+- `ParentAgentId`: 관측한 에이전트 전부 `null`. Claude 내부 서브에이전트(Task)는 Paseo 에이전트로 나오지 않았다.
+- `PendingPermissions`: 관측 시점에 전부 빈 배열. 항목의 형식은 미확인이라, 앱은 개수만 쓴다.
+- Claude 세션 ID는 `inspect`에 **없다**.
+
+### `paseo logs <id> --tail 20 --json`
+- `{agentId, items:[...]}`. `--tail 20`에 11개가 왔다.
+- 항목 종류: `user_message`(`messageId`, `text`), `assistant_message`(`messageId`, `text`), `tool_call`(`callId`, `name`, `status`, `error`, `detail{type, command, output}`).
+- 시각 필드가 없다. "현재 작업 한 줄"은 마지막 항목에서 만든다(도구 호출이면 도구 이름과 명령 앞부분, 아니면 메시지 첫 줄).
+
+### `paseo host ls --json`
+- `registrationId`, `serverId`, `label`, `enabled`, `status`, `targetDescription`, `lastOnlineAt`, `error`.
+- **`targetDescription`에 연결 문자열이 그대로 들어 있다.** 앱은 이 필드를 읽지 않는다.
+
+### Windows 호스트 (`--host <연결 문자열>`)
+- 이번 측정 동안 `ls`는 15초 뒤 `DAEMON_UNREACHABLE`(Connection timed out)로 끝났다. 요구사항 12절의 "2~3초 응답"은 재현하지 못했다.
+- **오류 메시지에 연결 문자열이 그대로 들어간다.** 앱은 CLI 출력에서 연결 문자열과 URL 형태 문자열을 가린 뒤에만 화면에 보낸다.
+- `paseo agent open`은 `--host`와 `--server <server-id>`를 받는다. 원격 에이전트를 `--host`로 열 때의 동작은 미확인이다.
+
+### Paseo 로컬 파일 (`~/.paseo`, 읽기만)
+- `config.json`: `agents.providers.<이름>.extends`, `.env.CLAUDE_CONFIG_DIR`. `claude-work`가 `~/.claude-work`를 가리킨다.
+- `agents/<경로>/<agentId>.json`: `persistence.sessionId`가 **Claude 세션 ID**다(이 작업 에이전트에서 `~/.claude/sessions/<pid>.json`의 `sessionId`와 일치 확인). `sessionMetrics`에 "Cost" 같은 표시용 문자열이 있다.
+  - 이 폴더에는 `ls`에 안 나오는(삭제된) 에이전트 파일도 남아 있다(17개 대 13개). 목록 원본으로 쓰지 않고 세션 ID 연결에만 쓴다.
+  - 같은 Claude 세션 ID가 두 에이전트(`claude`와 `claude-work`)에 동시에 있는 경우가 있었다(세션을 다른 계정으로 가져온 흔적). 계정은 에이전트의 프로바이더로 정한다.
+  - Mac에서만 읽을 수 있다. 원격 호스트 에이전트에는 세션 ID 연결이 없다.
+
+## 2. 로컬 Claude 파일
+
+- 설정 폴더: `~/.claude`(main), `~/.claude-work`(work). work의 `projects`, `settings.json`, `file-history` 등은 `~/.claude`로 가는 심볼릭 링크.
+- main의 `.claude.json`은 `~/.claude.json`(홈), work는 `~/.claude-work/.claude.json`.
+
+### `<configDir>/sessions/<pid>.json`
+- **main도 등록한다.** Paseo가 띄운 이 작업 세션(`entrypoint: sdk-cli`)이 `~/.claude/sessions/52097.json`에 있었다.
+- 필드: `pid`, `sessionId`, `cwd`, `startedAt`(ms), `procStart`, `version`, `kind`, `entrypoint`, `name`, `status`, `updatedAt`(ms), `statusUpdatedAt`, `messagingSocketPath` 등.
+- 관측한 `status`: `busy`, `idle`, `shell`. 권한 대기를 뜻하는 값은 관측하지 못했다(미확인).
+- 옆에 `<pid>.<hash>.key` 파일이 있다. 앱은 `.key` 파일을 읽지 않는다.
+- 끝난 세션의 파일이 남는지는 확인하지 못했다. 앱은 `pid`가 살아 있는지 함께 본다.
+
+### `<configDir>/history.jsonl`
+- 줄마다 `display`, `pastedContents`, `project`, `sessionId`, `timestamp`. 계정 판별에는 `sessionId`만 쓴다.
+- main의 `history.jsonl`은 11-25 이후 갱신되지 않았다. Paseo(sdk-cli) 세션이 여기에 남는지는 미확인.
+
+### 트랜스크립트 `projects/<인코딩된 경로>/<sessionId>.jsonl`
+- 폴더 이름 인코딩은 손실이 있다(`ai_project` → `ai-project`). 작업 폴더는 줄 안의 `cwd`를 쓴다.
+- `type: "assistant"` 줄의 `message.model`, `message.usage`(`input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`). 마지막 assistant 줄의 입력 합계를 **컨텍스트 사용량(토큰 수)** 으로 쓴다. 모델별 컨텍스트 창 크기는 파일에 없어 백분율은 내지 않는다.
+- `type: "session-owner"` 줄에 `accountUuid`가 있다. 각 계정 `.claude.json`의 `oauthAccount.accountUuid`와 비교하면 계정을 가릴 수 있다(main, work 값이 서로 다름을 확인). 104개 중 84개 트랜스크립트에 이 줄이 있었다.
+- 비용 필드는 없다.
+
+### 서브에이전트 `projects/<...>/<sessionId>/subagents/agent-<id>.jsonl` + `.meta.json`
+- `meta.json`: `agentType`, `description`, `model`, `finished`, `toolUseId`, `spawnDepth` 등.
+- jsonl 줄에 `agentId`, `isSidechain: true`, 부모 `sessionId`.
+- 실행 중일 때 `finished` 값이 무엇인지는 미확인. 앱은 `finished: true`면 완료, 아니면 파일이 2분 안에 바뀌었을 때만 작업 중으로 본다.
+
+### `<configDir>/usage-cache.json`
+- 계정별 요금제 한도. `five_hour.utilization`, `five_hour.resets_at`, `seven_day.utilization`, `seven_day.resets_at`, `limits[]` 등. 갱신 시각 필드가 없어 파일 수정 시각을 기준 시각으로 보여 준다. 측정 시점 두 계정 모두 11-26 16:46 이후 갱신되지 않았다.
+
+## 3. 항목별 가능 여부 (AC-3)
+
+| 항목 | Paseo 에이전트 (Mac) | Paseo 에이전트 (원격) | Paseo 밖 로컬 세션 |
+|---|---|---|---|
+| 상태 | `ls`/`inspect` `status` | 같음 | `sessions/<pid>.json` `status`, pid 생존 |
+| 현재 작업 한 줄 | `logs` 마지막 항목 | 같음 | 트랜스크립트 마지막 assistant 줄 |
+| 모델 | `inspect` `Model` | 같음 | 트랜스크립트 `message.model` |
+| 컨텍스트 사용량 | 트랜스크립트(세션 ID 연결 시) | 정보 없음 | 트랜스크립트 |
+| 비용 | `~/.paseo/agents` `sessionMetrics` Cost 문자열, 또는 `LastUsage.CostUsd`>0 | `LastUsage.CostUsd`>0일 때만 | 정보 없음 |
+| 요금제 한도 | 계정별 `usage-cache.json` (Mac 계정만) | 정보 없음 | 계정별 `usage-cache.json` |
+| 권한 대기 | `PendingPermissions` 개수 | 같음 | 미확인 |
+| 서브에이전트 | Paseo `ParentAgentId` + 트랜스크립트 `subagents/` | `ParentAgentId`만 | 트랜스크립트 `subagents/` |
+
+## 4. 계정 판별 순서 (구현 기준)
+
+1. Paseo 에이전트: 프로바이더 이름. `claude`는 기본 설정 폴더(`~/.claude`, main), 그 밖의 이름은 `config.json`의 `extends`가 `claude`이고 `env.CLAUDE_CONFIG_DIR`이 있을 때 그 폴더의 계정. 폴더 이름 `.claude-<이름>`에서 라벨을 만든다.
+2. 로컬 세션: `<configDir>/sessions/*.json`에 그 세션 ID가 있는 폴더.
+3. `<configDir>/history.jsonl`에 그 세션 ID가 있는 폴더.
+4. 트랜스크립트 `session-owner`의 `accountUuid`가 그 폴더 `.claude.json`의 값과 같은 폴더 (실측으로 추가한 단서).
+5. 모두 실패하면 "계정 불명".
+
+## 5. 미확인으로 남긴 것
+- Paseo `status`의 전체 값 목록(`idle` 등).
+- `PendingPermissions` 항목 형식과 로컬 세션의 권한 대기 표시.
+- 원격 호스트 에이전트에 대한 `agent open --host` 동작.
+- 실행 중 서브에이전트의 `finished` 값.
+- Paseo(sdk-cli) 세션이 `history.jsonl`에 남는지.
+- 끝난 세션의 `sessions/<pid>.json`이 지워지는지.
