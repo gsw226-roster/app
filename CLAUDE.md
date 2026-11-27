@@ -21,6 +21,7 @@ Rust는 `~/.cargo/bin`이 PATH에 없을 수 있다. 빌드는 한 번에 하나
 - Rust 단위 테스트: `cd src-tauri && cargo test`
 - 프런트 단위 테스트: `npx vitest run`
 - 프런트 빌드(타입 검사 포함): `npm run build`
+- Windows 타깃 컴파일 확인: `rustup target add x86_64-pc-windows-msvc` 후 `cd src-tauri && cargo check --target x86_64-pc-windows-msvc`. Mac에는 `llvm-rc`가 없어 tauri-build가 멈춘다. `/fo <파일>` 인자의 파일을 빈 파일로 만드는 셈 스크립트 `llvm-rc`를 PATH 앞에 두면 컴파일만 확인할 수 있다(링크와 실행은 Windows에서)
 - 앱 디버그 빌드: `npm run tauri build -- --debug` → `src-tauri/target/debug/bundle/macos/roster.app`
 - 백엔드 스냅샷 확인: `<앱 실행 파일> dump` (한 번 수집해 JSON 출력. 대화 내용 일부가 섞이므로 저장소나 보고에 붙이지 않는다)
 - 테스트용 데이터 폴더: `ROSTER_DATA_DIR=<임시 폴더>`로 앱 데이터(설정, 사용량 파일) 위치를 바꾼다. `config.json`의 `paseoBin`에 호출 기록용 래퍼를 넣으면 Paseo 호출을 볼 수 있다.
@@ -28,7 +29,7 @@ Rust는 `~/.cargo/bin`이 PATH에 없을 수 있다. 빌드는 한 번에 하나
 ## 이 레포 고유 규칙
 
 - `~/.claude*`, `~/.paseo` 아래에는 기획 `requirements.md` 5절 허용 목록만 쓴다. 쓰기 전에 백업하고 되돌리는 방법을 둔다.
-- Paseo CLI는 조회 명령과 `agent open`만 호출한다. 에이전트를 만들거나 멈추거나 보내는 명령은 호출하지 않는다.
+- Paseo CLI는 조회 명령(`ls`, `inspect`, `logs`), `agent open`, 그리고 사용자가 확인한 프로바이더 등록·되돌리기 직후의 `reload`만 호출한다. 에이전트를 만들거나 멈추거나 보내는 명령은 호출하지 않는다.
 - Paseo 페어링 URL은 비밀값이다. 파일 경로만 설정에 저장하고, 값은 저장, 출력, 로그, 커밋하지 않는다.
 - 대화 내용(트랜스크립트 본문)을 로그나 테스트 픽스처에 넣지 않는다. 픽스처는 지어낸 값으로 만든다.
 

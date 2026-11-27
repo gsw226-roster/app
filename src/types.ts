@@ -113,3 +113,30 @@ export interface SwapStatus {
   swapped: boolean;
   state: SwapState | null;
 }
+
+// Mirrors src-tauri/src/accounts.rs.
+export interface AccountInfo {
+  label: string;
+  configDir: string;
+  email: string | null;
+  provider: string | null;
+  providerByRoster: boolean;
+}
+
+export type AccountRequest = {
+  kind: "addAccount" | "removeAccount" | "registerProvider" | "unregisterProvider";
+  name: string;
+};
+
+export interface AccountChange {
+  action: "create" | "link" | "copy" | "skip" | "remove" | "edit";
+  path: string;
+  target: string | null;
+}
+
+export interface AccountPlan {
+  request: AccountRequest;
+  changes: AccountChange[];
+  snippet: string | null;
+  fingerprint: string | null;
+}
