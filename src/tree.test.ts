@@ -48,16 +48,18 @@ describe("buildTree", () => {
 
   it("groups host -> folder -> session and hides old or archived by default", () => {
     const [node] = buildTree([host(sessions)], false, NOW);
-    expect(node.total).toBe(5);
+    expect(node.paseo).toBe(5);
+    expect(node.terminal).toBe(0);
     expect(node.shown).toBe(3);
     expect(node.folders.map((f) => f.label)).toEqual(["beta", "alpha", "gamma"]);
     expect(node.folders[0].sessions.map((x) => x.key)).toEqual(["running-old"]);
   });
 
   it("shows every session with the archive toggle, so counts match paseo ls -a", () => {
-    const [node] = buildTree([host(sessions)], true, NOW);
-    expect(node.shown).toBe(5);
-    expect(node.folders.flatMap((f) => f.sessions).length).toBe(5);
+    const [node] = buildTree([host([...sessions, s({ key: "term", source: "local" })])], true, NOW);
+    expect(node.shown).toBe(6);
+    expect([node.paseo, node.terminal]).toEqual([5, 1]);
+    expect(node.folders.flatMap((f) => f.sessions).length).toBe(6);
   });
 
   it("keeps disconnected hosts in the tree", () => {
@@ -82,7 +84,7 @@ describe("labels", () => {
     expect(agoLabel(NOW - 3 * HOUR, NOW)).toBe("3시간 전 기준");
     expect(agoLabel(NOW - 49 * HOUR, NOW)).toBe("2일 전 기준");
     expect(percentLabel(null)).toBe("정보 없음");
-    expect(resetLabel({ usedPercentage: 5, resetsAt: NOW - 1 }, NOW)).toBe("초기화 지남, 새 값 기다리는 중");
+    expect(resetLabel({ usedPercentage: 5, resetsAt: NOW - 1 }, NOW)).toBe("초기화 지남");
     expect(resetLabel({ usedPercentage: 5, resetsAt: null }, NOW)).toBeNull();
     expect(percentLabel({ usedPercentage: 41.6, resetsAt: null })).toBe("42%");
   });

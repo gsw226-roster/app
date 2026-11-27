@@ -185,13 +185,17 @@ export default function App() {
 
       <main className="tree">
         {!snap && <p className="empty">세션을 불러오는 중입니다.</p>}
-        {tree.map(({ host, folders, shown, total }) => (
+        {tree.map(({ host, folders, shown, paseo, terminal }) => (
           <section key={host.id} className="host" aria-label={host.label}>
             <h2 className="host-head">
               <span className={`conn ${host.connected ? "is-on" : "is-off"}`} aria-hidden="true" />
               <span className="host-name">{host.label}</span>
               <span className="host-count">
-                {host.connected ? `${shown}개 표시 · 전체 ${total}개` : (host.error === "확인 중" ? "확인 중" : "연결 안 됨")}
+                {host.connected
+                  ? `${shown}개 표시 · Paseo ${paseo}개${terminal ? ` · 터미널 ${terminal}개` : ""}`
+                  : host.error === "확인 중"
+                    ? "확인 중"
+                    : "연결 안 됨"}
               </span>
               {!host.connected && host.error && host.error !== "확인 중" && <span className="host-error">{host.error}</span>}
               {!host.local && host.connected && <span className="host-hint">Paseo 정보만</span>}

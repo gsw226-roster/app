@@ -75,10 +75,25 @@ pub fn run(bin: &str, ep: &Endpoint, cmd: &PaseoCmd, timeout: Duration) -> Resul
     let stdout = out_h.join().unwrap_or_default();
     let stderr = err_h.join().unwrap_or_default();
     if !status.success() {
-        let msg = stderr.lines().chain(stdout.lines()).find(|l| !l.trim().is_empty()).unwrap_or("오류");
-        return Err(redact(&truncate(msg, 200), &secrets));
+        return Err(redact(&truncate(&error_text(&stderr, &stdout), 200), &secrets));
     }
     Ok(Output { stdout })
+}
+
+/// With `--json` Paseo prints `{"error":{"code","message"}}` to stderr; fall back to the first line.
+fn error_text(stderr: &str, stdout: &str) -> String {
+    for text in [stderr, stdout] {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(text) {
+            let code = v.pointer("/error/code").and_then(|x| x.as_str());
+            let msg = v.pointer("/error/message").and_then(|x| x.as_str());
+            match (code, msg) {
+                (Some(c), Some(m)) => return format!("{c}: {m}"),
+                (_, Some(m)) | (Some(m), _) => return m.to_string(),
+                _ => {}
+            }
+        }
+    }
+    stderr.lines().chain(stdout.lines()).find(|l| !l.trim().is_empty()).unwrap_or("오류").to_string()
 }
 
 fn drain<R: Read + Send + 'static>(r: Option<R>) -> std::thread::JoinHandle<String> {
@@ -305,6 +320,16 @@ mod tests {
         assert_eq!(current_task(msg).as_deref(), Some("빌드를 고쳤습니다."));
         assert_eq!(current_task(r#"{"items":[]}"#), None);
         assert_eq!(current_task("garbage"), None);
+    }
+
+    #[test]
+    fn error_text_reads_paseo_json_errors() {
+        let j = "{\n  \"error\": {\n    \"code\": \"DAEMON_UNREACHABLE\",\n    \"message\": \"Cannot connect to daemon at paseo://pair?x=FAKESECRET1\"\n  }\n}";
+        let t = error_text(j, "");
+        assert!(t.starts_with("DAEMON_UNREACHABLE: Cannot connect"), "{t}");
+        assert!(!redact(&t, &["paseo://pair?x=FAKESECRET1"]).contains("FAKESECRET1"));
+        assert_eq!(error_text("plain failure\nmore", ""), "plain failure");
+        assert_eq!(error_text("", ""), "오류");
     }
 
     #[test]

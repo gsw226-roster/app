@@ -12,7 +12,10 @@ export interface HostNode {
   host: Host;
   folders: Folder[];
   shown: number;
-  total: number;
+  /** Paseo agents, comparable with `paseo ls -a -g`. */
+  paseo: number;
+  /** Sessions outside Paseo, found in local Claude files. */
+  terminal: number;
 }
 
 const ACTIVE: Status[] = ["working", "waiting"];
@@ -52,7 +55,8 @@ export function buildTree(hosts: Host[], showArchived: boolean, now: number): Ho
     }));
     const latest = (f: Folder) => Math.max(...f.sessions.map((s) => s.updatedAt ?? 0));
     folders.sort((a, b) => order(a.sessions[0]) - order(b.sessions[0]) || latest(b) - latest(a));
-    return { host, folders, shown: visible.length, total: host.sessions.length };
+    const paseo = host.sessions.filter((s) => s.source === "paseo").length;
+    return { host, folders, shown: visible.length, paseo, terminal: host.sessions.length - paseo };
   });
 }
 
@@ -73,7 +77,7 @@ export function percentLabel(w: UsageWindow | null | undefined): string {
 
 export function resetLabel(w: UsageWindow | null | undefined, now: number): string | null {
   if (!w?.resetsAt) return null;
-  if (w.resetsAt <= now) return "초기화 지남, 새 값 기다리는 중";
+  if (w.resetsAt <= now) return "초기화 지남";
   const d = new Date(w.resetsAt);
   const time = d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
   const sameDay = new Date(now).toDateString() === d.toDateString();

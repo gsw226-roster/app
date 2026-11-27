@@ -138,6 +138,7 @@ button:disabled {
   padding: var(--s3) var(--s4);
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-content: start;
   gap: var(--s2) var(--s4);
 }
 
