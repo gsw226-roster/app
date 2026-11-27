@@ -123,7 +123,9 @@ fn start_collectors(app: AppHandle, cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<M
             };
             let snap = collect::assemble(current, &mut local, &home);
             for n in notifier.update(&snap, &c.notify) {
-                let _ = app.notification().builder().title(&n.title).body(&n.body).show();
+                if let Err(e) = app.notification().builder().title(&n.title).body(&n.body).show() {
+                    eprintln!("알림을 보내지 못했습니다: {e}");
+                }
             }
             *snapshot.lock().unwrap() = snap;
             std::thread::sleep(Duration::from_secs(2));
