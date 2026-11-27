@@ -246,7 +246,7 @@ pub fn assemble(mut hosts: Vec<Host>, local: &mut LocalState, home: &Path) -> Sn
     if let Some(h) = hosts.iter_mut().find(|h| h.local) {
         merge_local(h, sessions, &links);
     }
-    Snapshot { hosts, accounts: accounts(&dirs), taken_at: now_ms() }
+    Snapshot { hosts, accounts: accounts(&dirs), taken_at: now_ms(), synced: vec![] }
 }
 
 /// One full synchronous pass, for `roster dump`.

@@ -92,10 +92,21 @@ pub struct Account {
     pub usage: Option<Usage>,
 }
 
+/// Another host's sync file, as last pulled.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncedHost {
+    pub host_id: String,
+    /// Unix ms the other host wrote its file.
+    pub written_at: u64,
+    pub accounts: Vec<Account>,
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub hosts: Vec<Host>,
     pub accounts: Vec<Account>,
     pub taken_at: u64,
+    pub synced: Vec<SyncedHost>,
 }

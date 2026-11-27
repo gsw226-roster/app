@@ -134,6 +134,7 @@ mod tests {
                 }),
             }],
             taken_at: 0,
+            synced: vec![],
         }
     }
 

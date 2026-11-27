@@ -147,6 +147,21 @@ pub struct AppConfig {
     pub paseo_bin: String,
     pub hosts: Vec<HostConfig>,
     pub notify: NotifyConfig,
+    pub sync: SyncConfig,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyncConfig {
+    pub enabled: bool,
+    /// Local clone of the sync repository.
+    pub repo: String,
+}
+
+impl Default for SyncConfig {
+    fn default() -> Self {
+        SyncConfig { enabled: true, repo: "~/Documents/GitHub/roster-sync".into() }
+    }
 }
 
 impl Default for AppConfig {
@@ -169,6 +184,7 @@ impl Default for AppConfig {
                 },
             ],
             notify: NotifyConfig::default(),
+            sync: SyncConfig::default(),
         }
     }
 }
@@ -236,5 +252,6 @@ mod tests {
         assert!(!c.notify.done && c.notify.waiting);
         assert_eq!(c.notify.limit_percent, 80.0);
         assert_eq!(c.hosts.len(), 2);
+        assert!(c.sync.enabled && c.sync.repo.ends_with("roster-sync"));
     }
 }

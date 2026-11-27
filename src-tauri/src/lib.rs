@@ -5,6 +5,7 @@ pub mod model;
 pub mod notify;
 pub mod paseo;
 pub mod statusline;
+pub mod sync;
 
 use config::AppConfig;
 use model::{Host, Snapshot};
@@ -89,12 +90,37 @@ fn statusline_restore() -> Result<bool, String> {
     statusline::restore()
 }
 
+/// Error text of a host that has not been polled yet.
+pub const PLACEHOLDER: &str = "확인 중";
+
 fn placeholder(h: &config::HostConfig) -> Host {
-    Host { id: h.id.clone(), label: h.label.clone(), connected: false, error: Some("확인 중".into()), local: h.local, sessions: vec![] }
+    Host { id: h.id.clone(), label: h.label.clone(), connected: false, error: Some(PLACEHOLDER.into()), local: h.local, sessions: vec![] }
+}
+
+/// Git sync on its own thread so a slow pull or push never delays the collectors.
+fn start_sync(cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<Mutex<Snapshot>>, remote: Arc<Mutex<Vec<(String, sync::HostFile)>>>) {
+    std::thread::spawn(move || loop {
+        let c = cfg.read().unwrap().clone();
+        if let (true, Some(local)) = (c.sync.enabled, c.hosts.iter().find(|h| h.local)) {
+            let repo = config::expand_tilde(&c.sync.repo);
+            let snap = snapshot.lock().unwrap().clone();
+            if let Some(r) = sync::step(&repo, &snap, local) {
+                for e in r.errors {
+                    eprintln!("동기화: {e}");
+                }
+            }
+            *remote.lock().unwrap() = sync::read_others(&repo, &local.id);
+        } else {
+            remote.lock().unwrap().clear();
+        }
+        std::thread::sleep(sync::TICK);
+    });
 }
 
 fn start_collectors(app: AppHandle, cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<Mutex<Snapshot>>) {
     let hosts: Arc<Mutex<HashMap<String, Host>>> = Arc::default();
+    let remote: Arc<Mutex<Vec<(String, sync::HostFile)>>> = Arc::default();
+    start_sync(cfg.clone(), snapshot.clone(), remote.clone());
     let ids: Vec<String> = cfg.read().unwrap().hosts.iter().map(|h| h.id.clone()).collect();
     for id in ids {
         let (cfg, hosts) = (cfg.clone(), hosts.clone());
@@ -121,12 +147,14 @@ fn start_collectors(app: AppHandle, cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<M
                 let map = hosts.lock().unwrap();
                 c.hosts.iter().map(|h| map.get(&h.id).cloned().unwrap_or_else(|| placeholder(h))).collect()
             };
-            let snap = collect::assemble(current, &mut local, &home);
+            let mut snap = collect::assemble(current, &mut local, &home);
             for n in notifier.update(&snap, &c.notify) {
                 if let Err(e) = app.notification().builder().title(&n.title).body(&n.body).show() {
                     eprintln!("알림을 보내지 못했습니다: {e}");
                 }
             }
+            // Merged after notifying: synced data is minutes old and should not raise alerts.
+            sync::merge_remote(&mut snap, &remote.lock().unwrap());
             *snapshot.lock().unwrap() = snap;
             std::thread::sleep(Duration::from_secs(2));
         }
