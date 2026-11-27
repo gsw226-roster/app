@@ -98,3 +98,34 @@
 - 실행 중 서브에이전트의 `finished` 값.
 - Paseo(sdk-cli) 세션이 `history.jsonl`에 남는지.
 - 끝난 세션의 `sessions/<pid>.json`이 지워지는지.
+
+## 6. 추가 실측 (2026-11-28, 1단계 앱 작업 중)
+
+측정: Mac, Paseo 0.18.0(측정 도중 0.17.5에서 업데이트), Claude Code 2.1.332.
+
+### Paseo
+- `ls -a -g --json` 응답: Mac `--host 127.0.0.1:6767` 0.3초 14개(claude 10, claude-work 4), Windows(연결 문자열 파일) 2.6초 27개(claude 25, opencode 2). Windows도 이번에는 응답했다.
+- 새로 관측한 `status`: `error`(Windows). 지금까지 관측한 값은 `running`, `closed`, `error`.
+- Windows 항목의 `cwd`는 `~`로 줄지 않은 `C:\Users\...` 형식이다. 경로 구분자가 `\`다.
+- `inspect`는 Windows에서도 같은 필드(`Archived`, `UpdatedAt`, `PendingPermissions`, `ParentAgentId`)를 준다.
+- `paseo agent open`은 `--host`와 `--server <server-id>`를 받는다(`--help` 확인).
+
+### 상태줄 입력의 `rate_limits` (Claude Code 2.1.332 실행 파일 분석)
+실제 상태줄 호출을 가로채 본 값이 아니라, 실행 파일 안의 상태줄 입력을 만드는 코드에서 읽은 형식이다. 실제 호출 확인은 상태줄 교체 후 따로 적는다.
+
+```json
+"rate_limits": {
+  "five_hour": { "used_percentage": 23.5, "resets_at": 1795800000 },
+  "seven_day": { "used_percentage": 41.0, "resets_at": 1796200000 }
+}
+```
+
+- `rate_limits`는 `five_hour`, `seven_day`(게이트웨이 사용 시 `spend_limit`) 중 하나라도 있을 때만 들어간다. 없으면 키 자체가 없다.
+- `used_percentage`: 0~100, 소수 첫째 자리 반올림, 100에서 자른다.
+- `resets_at`: 초 단위 Unix 시각(숫자). 같은 코드에서 `resets_at*1000 > Date.now()`로 비교한다.
+- 위 숫자는 지어낸 값이다.
+
+### 로컬 세션
+- 측정 시점 `~/.claude/sessions/`는 비어 있었고, `~/.claude-work/sessions/`에 5개가 있었다(모두 pid 살아 있음, `entrypoint` `cli` 4개와 `sdk-cli` 1개). 앞선 측정의 main 세션 파일은 그 세션이 끝난 뒤 사라졌다. 끝난 세션의 파일은 지워지는 것으로 보인다.
+- `status`는 이번에도 `busy`, `idle`, `shell`만 관측했다.
+- `session-owner` 줄은 트랜스크립트 첫 줄과 중간에 여러 번 들어 있다.
