@@ -1,3 +1,4 @@
+pub mod accounts;
 pub mod collect;
 pub mod config;
 pub mod local;
@@ -89,6 +90,43 @@ fn statusline_restore() -> Result<bool, String> {
     statusline::restore()
 }
 
+#[tauri::command]
+fn accounts_list() -> Vec<accounts::AccountInfo> {
+    accounts::list(&config::home(), &config::data_dir())
+}
+
+#[tauri::command]
+fn accounts_preview(req: accounts::Request) -> Result<accounts::Plan, String> {
+    accounts::preview(req, &config::home(), &config::data_dir())
+}
+
+/// The only command that writes account folders or `~/.paseo/config.json`; it needs the plan
+/// the user confirmed. Paseo re-reads its config only after such a confirmed provider change.
+#[tauri::command]
+fn accounts_apply(s: State<Shared>, plan: accounts::Plan) -> Result<String, String> {
+    let msg = accounts::apply(&plan, &config::home(), &config::data_dir())?;
+    if !matches!(plan.request, accounts::Request::RegisterProvider { .. } | accounts::Request::UnregisterProvider { .. }) {
+        return Ok(msg);
+    }
+    let cfg = s.cfg.read().unwrap().clone();
+    let reload = cfg
+        .hosts
+        .iter()
+        .find(|h| h.local)
+        .ok_or_else(|| "이 컴퓨터 연결 정보가 없습니다".to_string())
+        .and_then(collect::endpoint)
+        .and_then(|ep| paseo::run(&cfg.paseo_bin, &ep, &paseo::PaseoCmd::Reload, Duration::from_secs(15)));
+    Ok(match reload {
+        Ok(_) => format!("{msg} Paseo가 설정을 다시 읽었습니다."),
+        Err(e) => format!("{msg} Paseo가 설정을 다시 읽지 못했습니다: {e}"),
+    })
+}
+
+#[tauri::command]
+fn account_launch(label: String) -> Result<(), String> {
+    accounts::launch(&label, &config::home())
+}
+
 fn placeholder(h: &config::HostConfig) -> Host {
     Host { id: h.id.clone(), label: h.label.clone(), connected: false, error: Some("확인 중".into()), local: h.local, sessions: vec![] }
 }
@@ -156,7 +194,11 @@ pub fn run() {
             copy_text,
             statusline_status,
             statusline_install,
-            statusline_restore
+            statusline_restore,
+            accounts_list,
+            accounts_preview,
+            accounts_apply,
+            account_launch
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

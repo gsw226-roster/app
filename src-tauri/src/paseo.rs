@@ -12,9 +12,11 @@ pub enum PaseoCmd {
     Inspect(String),
     Logs(String),
     Open(String),
+    /// Re-reads `~/.paseo/config.json` after roster adds a provider. Only after the user confirms.
+    Reload,
 }
 
-pub const ALLOWED: [&str; 4] = ["ls", "inspect", "logs", "agent"];
+pub const ALLOWED: [&str; 5] = ["ls", "inspect", "logs", "agent", "reload"];
 
 fn valid_id(id: &str) -> bool {
     id.starts_with(|c: char| c.is_ascii_alphanumeric()) && id.len() <= 128 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
@@ -29,6 +31,7 @@ impl PaseoCmd {
             PaseoCmd::Inspect(id) if valid_id(id) => s(&["inspect", id, "--json"]),
             PaseoCmd::Logs(id) if valid_id(id) => s(&["logs", id, "--tail", "20", "--json"]),
             PaseoCmd::Open(id) if valid_id(id) => s(&["agent", "open", id, "--json"]),
+            PaseoCmd::Reload => s(&["reload", "--json"]),
             _ => return None,
         })
     }
@@ -251,6 +254,7 @@ mod tests {
             PaseoCmd::Inspect("a1".into()),
             PaseoCmd::Logs("a1".into()),
             PaseoCmd::Open("a1".into()),
+            PaseoCmd::Reload,
         ];
         for c in &cmds {
             let a = c.args().unwrap();

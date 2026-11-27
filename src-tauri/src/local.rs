@@ -49,17 +49,20 @@ pub fn discover_config_dirs(home: &Path) -> Vec<ConfigDir> {
     }
     dirs.into_iter()
         .map(|path| {
-            let own = path.join(".claude.json");
-            // The default folder keeps its account file in the home folder.
-            let file = if own.is_file() || path != home.join(".claude") { own } else { home.join(".claude.json") };
-            let account_uuid = read_json(&file)
+            let account_uuid = read_json(&account_file(home, &path))
                 .and_then(|v| v.pointer("/oauthAccount/accountUuid")?.as_str().map(str::to_string));
             ConfigDir { label: label_for_dir(&path), path, account_uuid }
         })
         .collect()
 }
 
-fn read_json(p: &Path) -> Option<Value> {
+/// `<dir>/.claude.json`, except the default folder keeps its account file in the home folder.
+pub fn account_file(home: &Path, dir: &Path) -> PathBuf {
+    let own = dir.join(".claude.json");
+    if own.is_file() || dir != home.join(".claude") { own } else { home.join(".claude.json") }
+}
+
+pub(crate) fn read_json(p: &Path) -> Option<Value> {
     serde_json::from_slice(&fs::read(p).ok()?).ok()
 }
 

@@ -140,19 +140,36 @@ pub fn replace_command(raw: &str, new_cmd: &str) -> Result<String, String> {
 }
 
 /// Writes only if the file still holds `expected`, keeping permissions.
-fn write_if_unchanged(path: &Path, expected: &[u8], new: &[u8]) -> Result<(), String> {
+pub(crate) fn write_if_unchanged(path: &Path, expected: &[u8], new: &[u8]) -> Result<(), String> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let now = std::fs::read(path).map_err(|e| e.to_string())?;
     if now != expected {
-        return Err("그사이 settings.json이 바뀌었습니다. 다시 시도해 주세요".into());
+        return Err(format!("그사이 {name}이 바뀌었습니다. 다시 시도해 주세요"));
     }
     let perms = std::fs::metadata(path).map_err(|e| e.to_string())?.permissions();
-    let tmp = path.with_file_name(format!(".settings.json.roster-tmp-{}", std::process::id()));
+    let tmp = path.with_file_name(format!(".{name}.roster-tmp-{}", std::process::id()));
     std::fs::write(&tmp, new).map_err(|e| e.to_string())?;
     let _ = std::fs::set_permissions(&tmp, perms);
     std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         e.to_string()
     })
+}
+
+/// `<file>.before-roster-<UTC stamp>` next to `real`, never overwriting, no more readable than it.
+pub(crate) fn write_backup(real: &Path, bytes: &[u8]) -> Result<PathBuf, String> {
+    let name = real.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let backup = real.with_file_name(format!("{name}.before-roster-{}", utc_stamp(now_ms())));
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&backup)
+        .and_then(|mut f| std::io::Write::write_all(&mut f, bytes))
+        .map_err(|e| format!("백업 실패: {e}"))?;
+    if let Ok(m) = std::fs::metadata(real) {
+        let _ = std::fs::set_permissions(&backup, m.permissions());
+    }
+    Ok(backup)
 }
 
 pub fn install_at(settings: &Path, new_cmd: &str) -> Result<SwapState, String> {
@@ -165,17 +182,7 @@ pub fn install_at(settings: &Path, new_cmd: &str) -> Result<SwapState, String> {
         return read_state().ok_or_else(|| "이미 바뀌어 있지만 백업 기록이 없습니다".to_string());
     }
     let out = replace_command(&raw, new_cmd)?;
-    let backup = real.with_file_name(format!("settings.json.before-roster-{}", utc_stamp(now_ms())));
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&backup)
-        .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes))
-        .map_err(|e| format!("백업 실패: {e}"))?;
-    // The backup must not be more readable than the original.
-    if let Ok(m) = std::fs::metadata(&real) {
-        let _ = std::fs::set_permissions(&backup, m.permissions());
-    }
+    let backup = write_backup(&real, &bytes)?;
     write_if_unchanged(&real, &bytes, out.as_bytes())?;
     let state = SwapState {
         settings_path: real.display().to_string(),
