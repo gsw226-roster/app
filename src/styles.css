@@ -14,7 +14,7 @@
   --st-quiet: #9aa1ad;
   --focus: #3b82f6;
   --avatar-tile: var(--paper);
-  --avatar-ink: color-mix(in srgb, var(--ink) 82%, var(--paper));
+  --avatar-ink: color-mix(in srgb, var(--ink) 58%, var(--paper));
 
   --s1: 4px;
   --s2: 8px;
@@ -48,6 +48,7 @@
     --st-waiting: #e7b33a;
     --st-error: #f06a55;
     --st-quiet: #6c7381;
+    --avatar-ink: color-mix(in srgb, var(--ink) 50%, var(--paper));
   }
 }
 
