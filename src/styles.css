@@ -13,6 +13,8 @@
   --st-error: #d1432f;
   --st-quiet: #9aa1ad;
   --focus: #3b82f6;
+  --avatar-tile: var(--paper);
+  --avatar-ink: color-mix(in srgb, var(--ink) 82%, var(--paper));
 
   --s1: 4px;
   --s2: 8px;
@@ -439,58 +441,107 @@ button:disabled {
   position: relative;
   display: inline-block;
   flex: none;
+  --badge-cut: var(--panel);
 }
 
 .avatar svg {
   display: block;
 }
 
-.avatar-ring {
-  fill: var(--paper);
+.avatar-tile {
+  fill: var(--avatar-tile);
   stroke: currentColor;
-  stroke-width: 2;
 }
 
-.acc-unknown .avatar-ring {
-  stroke-dasharray: 3 3;
+.acc-unknown .avatar-tile {
+  stroke-dasharray: 3 2;
 }
 
-.avatar-dot {
-  fill: var(--panel);
+.avatar-mark {
+  fill: var(--avatar-ink);
 }
 
+.avatar-accent {
+  fill: currentColor;
+}
+
+/* Status is told by shape as well as colour; done, idle and unknown get no badge. */
 .badge {
   position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 30%;
-  height: 30%;
-  min-width: 7px;
-  min-height: 7px;
-  border-radius: 50%;
-  border: 2px solid var(--panel);
-  background: var(--st-quiet);
+  right: -3px;
+  bottom: -3px;
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 0 0 2px var(--badge-cut);
 }
 
 .badge-working {
+  border-radius: 50%;
   background: var(--st-working);
-  animation: breathe 2.4s ease-in-out infinite;
-}
-.badge-waiting {
-  background: var(--st-waiting);
-  animation: breathe 1.4s ease-in-out infinite;
-}
-.badge-error {
-  background: var(--st-error);
+  animation: badge-breathe 3s ease-in-out infinite;
 }
 
-@keyframes breathe {
+.badge-waiting {
+  right: -4px;
+  bottom: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--st-waiting);
+  animation: badge-nudge 1.6s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+}
+
+.badge-error {
+  width: 9px;
+  height: 9px;
+  right: -2px;
+  bottom: -2px;
+  border-radius: 1px;
+  background: var(--st-error);
+  transform: rotate(45deg);
+}
+
+.avatar-sm .badge {
+  right: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 0 1.5px var(--badge-cut);
+}
+
+.avatar-sm .badge-waiting {
+  right: -3px;
+  bottom: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.avatar-sm .badge-error {
+  right: -1px;
+  bottom: -1px;
+  width: 6px;
+  height: 6px;
+}
+
+@keyframes badge-breathe {
   0%,
   100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.55;
+  }
+}
+
+@keyframes badge-nudge {
+  0%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.3);
   }
 }
 
