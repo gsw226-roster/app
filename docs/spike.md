@@ -129,3 +129,28 @@
 - 측정 시점 `~/.claude/sessions/`는 비어 있었고, `~/.claude-work/sessions/`에 5개가 있었다(모두 pid 살아 있음, `entrypoint` `cli` 4개와 `sdk-cli` 1개). 앞선 측정의 main 세션 파일은 그 세션이 끝난 뒤 사라졌다. 끝난 세션의 파일은 지워지는 것으로 보인다.
 - `status`는 이번에도 `busy`, `idle`, `shell`만 관측했다.
 - `session-owner` 줄은 트랜스크립트 첫 줄과 중간에 여러 번 들어 있다.
+
+## 7. Windows 실측 (2026-11-28, 2단계 Windows 작업 중)
+
+측정: Windows 11 Pro, Paseo 데스크톱 0.18.0, Rust 1.100.0, Node 22.17.1, WebView2 158.
+
+### Paseo CLI
+- 데스크톱 앱에 든 CLI: `%LOCALAPPDATA%\Programs\Paseo\resources\bin\paseo.cmd`(0.18.0). PATH의 `paseo`는 npm 전역 `@getpaseo/cli` 0.16.1과 `~/.local/bin/paseo.cmd`(데스크톱 CLI로 넘기는 셈)다.
+- Rust `Command::new("paseo")`는 `.exe`만 찾아 `.cmd`를 못 찾는다. 앱 기본값은 데스크톱 CLI의 전체 경로다.
+- `ls -a -g --json --host 127.0.0.1:6767`: 0.4초, 28개(claude 26, opencode 2). 상태는 `closed` 27, `running` 1.
+- `.cmd`를 시간 초과로 죽이면 `cmd.exe`만 죽고 그 아래 `Paseo.exe`(node 모드)는 남을 수 있다(미확인, 이번에는 시간 초과 없음).
+
+### 계정 폴더
+- `mklink /J` 정션은 관리자 권한이나 개발자 모드 없이 만들어진다. 정션을 통해 쓴 파일이 main 폴더에 생기고, 정션만 지워도 main은 그대로다(임시 HOME 테스트).
+- 파일(`settings.json`, `CLAUDE.md`, `openpets.md`)은 복사라서 main을 고친 뒤에는 새 계정 쪽과 달라진다.
+- 이 PC에는 `%USERPROFILE%\.claude`(main)만 있다. main의 계정 파일은 `%USERPROFILE%\.claude.json`.
+
+### Claude 실행
+- `cmd /c start "roster claude" /d <홈> cmd /k claude`는 기본 터미널이 Windows Terminal이라 새 창이 아니라 이미 열린 Windows Terminal 창의 새 탭으로 열렸다. `claude.exe`는 npm 전역 설치본이 떴다.
+
+### 동기화
+- 이 PC에는 전역 git `user.name`/`user.email`이 없었다. 없으면 앱의 `git commit`이 실패한다. 이번에는 `roster-sync` 클론에 저장소 범위로 Mac 커밋과 같은 작성자를 넣었다.
+
+### 상주
+- 디버그 exe는 콘솔 서브시스템이라 실행하면 콘솔 창(Windows Terminal 탭)이 같이 뜬다. 릴리스 빌드는 `windows_subsystem = "windows"`라 뜨지 않는다.
+- 트레이 아이콘은 처음에 작업 표시줄의 숨겨진 아이콘(넘침 영역)에 들어간다.
