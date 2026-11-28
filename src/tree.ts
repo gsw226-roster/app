@@ -1,4 +1,4 @@
-import type { Account, Host, Session, Status, UsageWindow } from "./types";
+import type { Account, Host, Session, Status, Subagent, UsageWindow } from "./types";
 
 export const RECENT_MS = 24 * 60 * 60 * 1000;
 
@@ -35,8 +35,15 @@ export function folderLabel(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
-function order(s: Session): number {
-  return ACTIVE.includes(s.status) ? 0 : 1;
+const RANK: Partial<Record<Status, number>> = { waiting: 0, error: 1, working: 2 };
+
+/** Waiting first, then errors, then working, then the rest. */
+export function rank(s: { status: Status }): number {
+  return RANK[s.status] ?? 3;
+}
+
+export function bySessionOrder(a: Session, b: Session): number {
+  return rank(a) - rank(b) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
 }
 
 export function buildTree(hosts: Host[], showArchived: boolean, now: number): HostNode[] {
@@ -51,13 +58,74 @@ export function buildTree(hosts: Host[], showArchived: boolean, now: number): Ho
     const folders = [...byPath.entries()].map(([path, sessions]) => ({
       path,
       label: folderLabel(path),
-      sessions: sessions.sort((a, b) => order(a) - order(b) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0)),
+      sessions: sessions.sort(bySessionOrder),
     }));
-    const latest = (f: Folder) => Math.max(...f.sessions.map((s) => s.updatedAt ?? 0));
-    folders.sort((a, b) => order(a.sessions[0]) - order(b.sessions[0]) || latest(b) - latest(a));
+    // Sessions are sorted, so the first one carries the folder's rank and latest activity.
+    folders.sort((a, b) => bySessionOrder(a.sessions[0], b.sessions[0]));
     const paseo = host.sessions.filter((s) => s.source === "paseo").length;
     return { host, folders, shown: visible.length, paseo, terminal: host.sessions.length - paseo };
   });
+}
+
+/** Top bar counts of shown sessions that are waiting for the user or working. */
+export function attentionCounts(nodes: HostNode[]): { waiting: number; working: number } {
+  const all = nodes.flatMap((n) => n.folders.flatMap((f) => f.sessions));
+  return {
+    waiting: all.filter((s) => s.status === "waiting").length,
+    working: all.filter((s) => s.status === "working").length,
+  };
+}
+
+/** `claude-opus-5-5` -> `opus 5.5`. Short names (`haiku`) and unknown forms stay as they are. */
+export function shortModel(model: string): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(model);
+  if (!m) return model;
+  return `${m[1]} ${m[2]}${m[3] ? `.${m[3]}` : ""}`;
+}
+
+/** Home folder of a host, from its account folders (`~/.claude`, `~/.claude-work`). */
+export function homeDir(accounts: { configDir: string }[]): string | null {
+  for (const a of accounts) {
+    const m = /^(.*?)[\\/]+\.claude[^\\/]*[\\/]*$/.exec(a.configDir);
+    if (m && m[1]) return m[1];
+  }
+  return null;
+}
+
+/** Parent folder of `path` with the home prefix as `~`, or null when the folder is the root or home itself. */
+export function parentLabel(path: string, home: string | null): string | null {
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const cut = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  if (cut <= 0) return null;
+  const parent = trimmed.slice(0, cut);
+  if (!home) return parent;
+  const win = /^[a-z]:/i.test(home);
+  const same = win ? parent.toLowerCase().startsWith(home.toLowerCase()) : parent.startsWith(home);
+  const rest = parent.slice(home.length);
+  if (!same || (rest && !/^[\\/]/.test(rest))) return parent;
+  return `~${rest}`;
+}
+
+/** What a session row calls the session: its name, else its current task, else what kind it is. */
+export function sessionTitle(s: Session): { text: string; named: boolean } {
+  if (s.name) return { text: s.name, named: true };
+  if (s.task) return { text: s.task, named: false };
+  return { text: s.source === "local" ? "터미널 세션" : "이름 없는 세션", named: false };
+}
+
+/** Subagents shown while the list is folded: the ones that still need watching. */
+export function liveSubagents(subs: Subagent[]): Subagent[] {
+  return subs.filter((x) => rank(x) < 3);
+}
+
+/** "서브에이전트 11개 · 작업 중 1개". */
+export function subagentSummary(subs: Subagent[]): string {
+  const parts = [`서브에이전트 ${subs.length}개`];
+  for (const st of ["waiting", "error", "working"] as const) {
+    const n = subs.filter((x) => x.status === st).length;
+    if (n) parts.push(`${STATUS_LABEL[st]} ${n}개`);
+  }
+  return parts.join(" · ");
 }
 
 /** "방금 전 기준", "N분 전 기준", "N시간 전 기준", "N일 전 기준". */
