@@ -12,7 +12,7 @@ export interface Project {
   path: string;
   label: string;
   lead: Row;
-  /** The lead is outside the default view and is shown only because members are. */
+  /** The lead is archived, the archive toggle is off, and it is shown only because members are. */
   leadOutside: boolean;
   /** The project's other shown sessions, in session order. */
   members: Row[];
@@ -122,27 +122,30 @@ export function buildTree(hosts: Host[], showArchived: boolean, now: number): Ho
     list.push(r);
     byPath.set(root.s.cwd, list);
   }
-  return hosts.map((host) => {
+  const tree = hosts.map((host) => {
     const projects: Project[] = [];
     for (const [path, list] of groups.get(host)!) {
       const visible = list.filter((r) => isVisible(r.s, showArchived, now));
-      if (visible.length === 0) continue;
-      // Candidates for lead: shown sessions and the ancestors that tie them together.
-      const keep = new Set<Row>();
-      for (const v of visible) for (let x: Row | null = v; x && !keep.has(x); x = parent.get(x) ?? null) keep.add(x);
+      // Candidates for lead: unarchived sessions, whatever their age, and the ancestors that tie shown sessions together.
+      const keep = new Set<Row>(list.filter((r) => showArchived || !r.s.archived));
+      if (keep.size === 0) continue;
+      for (const v of visible) for (let x = parent.get(v); x; x = parent.get(x)) keep.add(x);
       const lead = pickLead(
         list.filter((r) => keep.has(r)),
         parent,
       );
       const members = visible.filter((r) => r !== lead).sort(byRowOrder);
-      projects.push({ path, label: folderLabel(path), lead, leadOutside: !visible.includes(lead), members });
+      projects.push({ path, label: folderLabel(path), lead, leadOutside: lead.s.archived && !showArchived, members });
     }
     const first = (p: Project) => [...shownRows(p)].sort(byRowOrder)[0];
     projects.sort((a, b) => byRowOrder(first(a), first(b)));
-    const shown = host.sessions.filter((s) => isVisible(s, showArchived, now)).length;
     const paseo = host.sessions.filter((s) => s.source === "paseo").length;
-    return { host, projects, shown, paseo, terminal: host.sessions.length - paseo };
+    return { host, projects, shown: 0, paseo, terminal: host.sessions.length - paseo };
   });
+  // A row can be shown under another host's project, so count where it runs after every project is built.
+  const all = tree.flatMap((n) => n.projects.flatMap(shownRows));
+  for (const n of tree) n.shown = all.filter((r) => r.host === n.host).length;
+  return tree;
 }
 
 /** Top bar counts of shown sessions that are waiting for the user, failed, or working. */

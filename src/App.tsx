@@ -422,7 +422,7 @@ export default function App() {
                 )}
               </h2>
               {synced && <UsageList accounts={synced.accounts} now={now} compact />}
-              {host.connected && node.shown === 0 && projects.length === 0 && <p className="empty">최근 24시간 안에 활동한 세션이 없습니다. 보관 포함을 켜면 전체를 봅니다.</p>}
+              {host.connected && projects.length === 0 && <p className="empty">{showArchived ? "세션이 없습니다." : "보관하지 않은 세션이 없습니다. 보관 포함을 켜면 전체를 봅니다."}</p>}
               {projects.map((f) => {
                 const parent = parentLabel(f.path, home);
                 return (
