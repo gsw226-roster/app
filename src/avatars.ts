@@ -7,7 +7,7 @@ const FACES: Record<string, [x: number, y: number, s: number]> = {
   acorn: [0.5, 0.66, 1.05],
   axolotl: [0.5, 0.6, 1.05],
   bat: [0.5, 0.68, 0.9],
-  bean: [0.4, 0.66, 0.85],
+  bean: [0.45, 0.62, 0.9],
   bear: [0.5, 0.6, 1.1],
   blob: [0.5, 0.56, 1.15],
   bunny: [0.5, 0.7, 0.95],
