@@ -154,3 +154,12 @@
 ### 상주
 - 디버그 exe는 콘솔 서브시스템이라 실행하면 콘솔 창(Windows Terminal 탭)이 같이 뜬다. 릴리스 빌드는 `windows_subsystem = "windows"`라 뜨지 않는다.
 - 트레이 아이콘은 처음에 작업 표시줄의 숨겨진 아이콘(넘침 영역)에 들어간다.
+
+## 8. `claude --agent` 세션 기록 (2026-11-28, 4단계 직원 작업 중)
+
+측정: Mac, Claude Code 2.1.332. 임시 폴더에 프로젝트 범위 에이전트 `.claude/agents/roster-spike.md`를 두고 `claude --agent roster-spike -p "한 줄로 답해"`를 한 번 돌렸다.
+
+- 트랜스크립트(`~/.claude/projects/<폴더>/<세션>.jsonl`) 첫 줄이 `{"type":"agent-setting","agentSetting":"roster-spike","sessionId":"…"}`다. 같은 줄이 `session-owner` 줄과 함께 중간과 끝에 두 번 더 들어 있었다(모두 3번).
+- `-p` 세션은 끝나면 `sessions/<pid>.json`이 남지 않아 거기서는 확인하지 못했다.
+- `agentSetting`은 `name`과 같은 값이다. 앱은 이 줄을 읽어 세션의 직원으로 쓴다(직원 id일 때만).
+- 확인한 시점의 다른 세션 트랜스크립트에는 이 줄이 없었다. `--agent` 없이 연 세션에는 쓰지 않는 것으로 보인다.

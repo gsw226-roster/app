@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Avatar, accountClass } from "./Avatar";
 import { Settings } from "./Settings";
 import { Accounts } from "./Accounts";
+import { Crew, crewLabel, findCrew } from "./Crew";
 import {
   agoLabel,
   attentionCounts,
@@ -20,7 +21,7 @@ import {
   subagentSummary,
   syncLabel,
 } from "./tree";
-import type { Account, Host, Session, Snapshot, Subagent, UsageWindow } from "./types";
+import type { Account, CrewMember, Host, Session, Snapshot, Subagent, UsageWindow } from "./types";
 
 const POLL_MS = 2000;
 
@@ -102,11 +103,20 @@ function UsageList({ accounts, now, compact }: { accounts: Account[]; now: numbe
   );
 }
 
-function SubagentRow({ s }: { s: Subagent }) {
+/** Crew members, and the bodies they wear so other sessions don't. */
+interface CrewInfo {
+  members: CrewMember[];
+  bodies: string[];
+}
+
+function SubagentRow({ s, crew }: { s: Subagent; crew: CrewInfo }) {
+  const m = findCrew(crew.members, s.crew);
   return (
     <li className="sub">
-      <Avatar id={s.id} status={s.status} size={18} />
-      <span className="sub-kind">{s.kind ?? "서브에이전트"}</span>
+      <Avatar id={s.id} status={s.status} size={18} body={m?.avatar} avoid={crew.bodies} />
+      <span className="sub-kind" title={m ? m.id : undefined}>
+        {m ? crewLabel(m) : (s.kind ?? "서브에이전트")}
+      </span>
       <span className="sub-desc">{s.description ?? ""}</span>
       <span className={`status status-${s.status}`}>{statusText(s)}</span>
       <span className="sub-model" title={s.model ?? undefined}>
@@ -116,7 +126,7 @@ function SubagentRow({ s }: { s: Subagent }) {
   );
 }
 
-function Subagents({ subs }: { subs: Subagent[] }) {
+function Subagents({ subs, crew }: { subs: Subagent[]; crew: CrewInfo }) {
   const [open, setOpen] = useState(false);
   const shown = open ? subs : liveSubagents(subs);
   return (
@@ -127,7 +137,7 @@ function Subagents({ subs }: { subs: Subagent[] }) {
       {shown.length > 0 && (
         <ul className="sub-list">
           {shown.map((x) => (
-            <SubagentRow key={x.id} s={x} />
+            <SubagentRow key={x.id} s={x} crew={crew} />
           ))}
         </ul>
       )}
@@ -135,7 +145,7 @@ function Subagents({ subs }: { subs: Subagent[] }) {
   );
 }
 
-function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accounts: Account[]; now: number }) {
+function SessionRow({ host, s, accounts, crew, now }: { host: Host; s: Session; accounts: Account[]; crew: CrewInfo; now: number }) {
   const [note, setNote] = useState<string | null>(null);
   const flash = (m: string) => {
     setNote(m);
@@ -153,9 +163,10 @@ function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accoun
   const title = sessionTitle(s);
   const id8 = (s.sessionId ?? s.key).slice(0, 8);
   const pending = s.pendingPermissions > 0 ? ` ${s.pendingPermissions}건` : "";
+  const member = findCrew(crew.members, s.crew);
   return (
     <li className={`srow is-${s.status} ${s.archived ? "is-archived" : ""}`}>
-      <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} />
+      <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} body={member?.avatar} avoid={crew.bodies} />
       <div className="srow-body">
         <div className="srow-line">
           <span className={`srow-title ${title.named ? "" : "is-unnamed"}`} title={title.text}>
@@ -168,6 +179,11 @@ function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accoun
             {statusText(s)}
             {pending}
           </span>
+          {member && (
+            <span className="srow-crew" title={member.id}>
+              <span className="srow-crew-name">{member.displayName}</span> · {member.role}
+            </span>
+          )}
           {title.named && s.task && <span className="srow-task">{s.task}</span>}
           {!title.named && <span className="srow-id">{id8}</span>}
           {s.source === "local" && <span className="srow-tag">터미널</span>}
@@ -197,7 +213,7 @@ function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accoun
           {note}
         </div>
       )}
-      {s.subagents.length > 0 && <Subagents subs={s.subagents} />}
+      {s.subagents.length > 0 && <Subagents subs={s.subagents} crew={crew} />}
     </li>
   );
 }
@@ -208,6 +224,11 @@ export default function App() {
   const [showArchived, setShowArchived] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [crewOpen, setCrewOpen] = useState(false);
+  const crew = useMemo<CrewInfo>(() => {
+    const members = snap?.crew ?? [];
+    return { members, bodies: members.map((m) => m.avatar) };
+  }, [snap]);
   const tree = useMemo(() => buildTree(snap?.hosts ?? [], showArchived, now), [snap, showArchived, now]);
 
   const counts = attentionCounts(tree);
@@ -238,6 +259,9 @@ export default function App() {
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           보관 포함
         </label>
+        <button type="button" onClick={() => setCrewOpen(true)}>
+          직원
+        </button>
         <button type="button" onClick={() => setAccountsOpen(true)}>
           계정
         </button>
@@ -287,7 +311,7 @@ export default function App() {
                     </h3>
                     <ul className="sessions">
                       {f.sessions.map((s) => (
-                        <SessionRow key={s.key} host={host} s={s} accounts={snap?.accounts ?? []} now={now} />
+                        <SessionRow key={s.key} host={host} s={s} accounts={snap?.accounts ?? []} crew={crew} now={now} />
                       ))}
                     </ul>
                   </div>
@@ -299,6 +323,7 @@ export default function App() {
       </main>
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
       {accountsOpen && <Accounts onClose={() => setAccountsOpen(false)} />}
+      {crewOpen && <Crew members={crew.members} onClose={() => setCrewOpen(false)} />}
     </div>
   );
 }

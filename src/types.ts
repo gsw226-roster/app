@@ -8,6 +8,8 @@ export interface Subagent {
   model: string | null;
   status: Status;
   updatedAt: number | null;
+  /** Crew member id when the agent type is one. */
+  crew: string | null;
 }
 
 export interface Session {
@@ -27,6 +29,8 @@ export interface Session {
   archived: boolean;
   pendingPermissions: number;
   subagents: Subagent[];
+  /** Crew member the session ran as. */
+  crew: string | null;
 }
 
 export interface Host {
@@ -68,6 +72,34 @@ export interface Snapshot {
   accounts: Account[];
   takenAt: number;
   synced: SyncedHost[];
+  crew: CrewMember[];
+}
+
+// Mirrors src-tauri/src/crew.rs.
+export interface CrewMember {
+  id: string;
+  displayName: string;
+  role: string;
+  /** Body picture name in src/assets/avatars. */
+  avatar: string;
+  description: string;
+  model: string | null;
+  skills: string[];
+  tools: string[];
+  installed: "installed" | "missing" | "different";
+}
+
+export type CrewRequest = "install" | "remove";
+
+export interface CrewChange {
+  action: "create" | "write" | "overwrite" | "skip" | "remove" | "keep";
+  path: string;
+  before: string | null;
+}
+
+export interface CrewPlan {
+  request: CrewRequest;
+  changes: CrewChange[];
 }
 
 export interface NotifyConfig {
