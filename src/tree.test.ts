@@ -15,6 +15,8 @@ import {
   resumeCommand,
   sessionTitle,
   shortModel,
+  SPOTLIGHT_MAX,
+  spotlight,
   statusText,
   subagentSummary,
   syncLabel,
@@ -412,5 +414,66 @@ describe("leads", () => {
     expect(off.projects).toEqual([]);
     expect(keys(on.projects[0])).toEqual(["l", "w"]);
     expect(attentionCounts([on])).toEqual({ waiting: 0, error: 1, working: 0 });
+  });
+});
+
+describe("spotlight", () => {
+  const spot = (sessions: Session[]) => spotlight(buildTree([host(sessions)], false, NOW), NOW);
+  const leads = (list: ReturnType<typeof spotlight>) => list.map((x) => x.project.lead.s.key);
+
+  it("takes the lead of a team with a working member", () => {
+    const list = spot([
+      s({ key: "l", updatedAt: NOW - 5 * HOUR }),
+      s({ key: "m", parent: "l", cwd: "/wt/1", status: "working", updatedAt: NOW - 5 * HOUR }),
+    ]);
+    expect(leads(list)).toEqual(["l"]);
+    expect(list[0].top.s.key).toBe("m");
+  });
+
+  it("leaves out a quiet team last active over an hour ago, and keeps one active within the hour", () => {
+    const list = spot([
+      s({ key: "old", cwd: "/f/old", status: "idle", updatedAt: NOW - 2 * HOUR }),
+      s({ key: "oldm", cwd: "/wt/o", parent: "old", status: "done", updatedAt: NOW - 61 * 60_000 }),
+      s({ key: "solo", cwd: "/f/solo", status: "done", updatedAt: NOW - 10 * 60_000 }),
+    ]);
+    expect(leads(list)).toEqual(["solo"]);
+    expect(list[0].at).toBe(NOW - 10 * 60_000);
+  });
+
+  it("keeps an archived lead's team when its members qualify", () => {
+    const list = spot([s({ key: "l", archived: true, updatedAt: NOW - 30 * HOUR }), s({ key: "m", parent: "l", cwd: "/wt/1", status: "working" })]);
+    expect(leads(list)).toEqual(["l"]);
+  });
+
+  it("orders waiting, error, working, then recent activity", () => {
+    const list = spot([
+      s({ key: "recent", cwd: "/f/a", status: "done", updatedAt: NOW - 60_000 }),
+      s({ key: "older", cwd: "/f/b", status: "done", updatedAt: NOW - 20 * 60_000 }),
+      s({ key: "work", cwd: "/f/c", status: "working", updatedAt: NOW - 3 * HOUR }),
+      s({ key: "err", cwd: "/f/d", status: "error", updatedAt: NOW - 3 * HOUR }),
+      s({ key: "lw", cwd: "/f/e", status: "idle", updatedAt: NOW - 3 * HOUR }),
+      s({ key: "wait", cwd: "/wt/w", parent: "lw", status: "waiting", updatedAt: NOW - 3 * HOUR }),
+    ]);
+    expect(leads(list)).toEqual(["lw", "err", "work", "recent", "older"]);
+  });
+
+  it("stops at the maximum", () => {
+    const list = spot(Array.from({ length: 11 }, (_, i) => s({ key: `p${i}`, cwd: `/f/p${i}`, status: "working", updatedAt: NOW - i * 1000 })));
+    expect(list).toHaveLength(SPOTLIGHT_MAX);
+    expect(SPOTLIGHT_MAX).toBe(8);
+    expect(list[0].project.lead.s.key).toBe("p0");
+  });
+
+  it("counts a team across computers once, under its lead's computer", () => {
+    const tree = buildTree(
+      [
+        host([s({ key: "l", updatedAt: NOW - 5 * HOUR })]),
+        host([s({ key: "m", parent: "l", cwd: "C:\\wt\\1", status: "working" })], { id: "win", label: "Windows", local: false }),
+      ],
+      false,
+      NOW,
+    );
+    const list = spotlight(tree, NOW);
+    expect(list.map((x) => [x.host.id, x.project.lead.s.key])).toEqual([["mac", "l"]]);
   });
 });
