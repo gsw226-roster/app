@@ -8,6 +8,7 @@ import {
   hostCountLabel,
   isVisible,
   liveSubagents,
+  pickLead,
   parentLabel,
   percentLabel,
   resetLabel,
@@ -18,6 +19,7 @@ import {
   subagentSummary,
   syncLabel,
 } from "./tree";
+import type { HostNode, Project, Row } from "./tree";
 import type { Host, Session, Status, Subagent } from "./types";
 
 const NOW = 1_800_000_000_000;
@@ -42,6 +44,7 @@ function s(over: Partial<Session>): Session {
     pendingPermissions: 0,
     subagents: [],
     crew: null,
+    parent: null,
     ...over,
   };
 }
@@ -55,6 +58,10 @@ const host = (sessions: Session[], over: Partial<Host> = {}): Host => ({
   sessions,
   ...over,
 });
+
+/** Lead first, then members, as the screen lists them. */
+const keys = (p: Project) => [p.lead, ...p.members].map((r) => r.s.key);
+const allKeys = (n: HostNode) => n.projects.flatMap(keys);
 
 describe("buildTree", () => {
   const sessions = [
@@ -70,20 +77,20 @@ describe("buildTree", () => {
     expect(node.paseo).toBe(5);
     expect(node.terminal).toBe(0);
     expect(node.shown).toBe(3);
-    expect(node.folders.map((f) => f.label)).toEqual(["beta", "alpha", "gamma"]);
-    expect(node.folders[0].sessions.map((x) => x.key)).toEqual(["running-old"]);
+    expect(node.projects.map((f) => f.label)).toEqual(["beta", "alpha", "gamma"]);
+    expect(keys(node.projects[0])).toEqual(["running-old"]);
   });
 
   it("shows every session with the archive toggle, so counts match paseo ls -a", () => {
     const [node] = buildTree([host([...sessions, s({ key: "term", source: "local" })])], true, NOW);
     expect(node.shown).toBe(6);
     expect([node.paseo, node.terminal]).toEqual([5, 1]);
-    expect(node.folders.flatMap((f) => f.sessions).length).toBe(6);
+    expect(allKeys(node).length).toBe(6);
   });
 
   it("keeps disconnected hosts in the tree", () => {
     const nodes = buildTree([host(sessions), host([], { id: "windows", connected: false, error: "응답 없음" })], false, NOW);
-    expect(nodes.map((n) => [n.host.id, n.folders.length])).toEqual([["mac", 3], ["windows", 0]]);
+    expect(nodes.map((n) => [n.host.id, n.projects.length])).toEqual([["mac", 3], ["windows", 0]]);
   });
 
   it("shows sessions whose activity time is unknown", () => {
@@ -134,7 +141,7 @@ describe("synced hosts", () => {
   it("counts synced terminal sessions under a disconnected host", () => {
     const off = { connected: false, error: "응답 없음", local: false, id: "windows" };
     const [n] = buildTree([host([s({ key: "t", source: "local", agentId: null })], off)], false, NOW);
-    expect(n.folders.flatMap((f) => f.sessions).map((x) => x.key)).toEqual(["t"]);
+    expect(allKeys(n)).toEqual(["t"]);
     expect(hostCountLabel(n)).toBe("연결 안 됨 · 터미널 1개");
     expect(hostCountLabel(buildTree([host([], off)], false, NOW)[0])).toBe("연결 안 됨");
     expect(hostCountLabel(buildTree([host([], { ...off, error: "확인 중" })], false, NOW)[0])).toBe("확인 중");
@@ -143,7 +150,7 @@ describe("synced hosts", () => {
 });
 
 describe("attention", () => {
-  it("orders waiting, error, working, then the rest by recent activity", () => {
+  it("lists the lead first, then members waiting, error, working, then the rest by recent activity", () => {
     const list = [
       s({ key: "done-new", updatedAt: NOW }),
       s({ key: "working", status: "working", updatedAt: NOW - 2 * HOUR }),
@@ -152,12 +159,12 @@ describe("attention", () => {
       s({ key: "idle-old", status: "idle", updatedAt: NOW - 2 * HOUR }),
     ];
     const [node] = buildTree([host(list)], false, NOW);
-    expect(node.folders[0].sessions.map((x) => x.key)).toEqual(["waiting", "error", "working", "done-new", "idle-old"]);
+    expect(keys(node.projects[0])).toEqual(["done-new", "waiting", "error", "working", "idle-old"]);
   });
 
   it("puts the folder with a waiting session first", () => {
     const [node] = buildTree([host([s({ key: "a", status: "working", cwd: "/f/a" }), s({ key: "b", status: "waiting", cwd: "/f/b", updatedAt: NOW - 5 * HOUR })])], false, NOW);
-    expect(node.folders.map((f) => f.label)).toEqual(["b", "a"]);
+    expect(node.projects.map((f) => f.label)).toEqual(["b", "a"]);
   });
 
   it("counts shown waiting, failed and working sessions across hosts", () => {
@@ -222,5 +229,135 @@ describe("subagents", () => {
 
   it("keeps working, waiting and failed subagents visible while folded", () => {
     expect(liveSubagents([sub("done"), sub("working"), sub("idle"), sub("error")]).map((x) => x.id)).toEqual(["working", "error"]);
+  });
+});
+
+describe("leads", () => {
+  const row = (over: Partial<Session>, h: Host = host([])): Row => ({ s: s(over), host: h });
+
+  it("moves a worker into its parent's project instead of its own worktree folder", () => {
+    const [node] = buildTree(
+      [
+        host([
+          s({ key: "lead", cwd: "/fake/roster", updatedAt: NOW - 2 * HOUR }),
+          s({ key: "w1", cwd: "/wt/orch-a-1", parent: "lead", status: "working" }),
+          s({ key: "w2", cwd: "/wt/orch-a-2", parent: "w1" }),
+        ]),
+      ],
+      false,
+      NOW,
+    );
+    expect(node.projects.map((p) => p.label)).toEqual(["roster"]);
+    expect(keys(node.projects[0])).toEqual(["lead", "w1", "w2"]);
+  });
+
+  it("puts a worker on another host under its parent's host, counting it where it runs", () => {
+    const nodes = buildTree(
+      [
+        host([s({ key: "lead", cwd: "/fake/roster" })]),
+        host([s({ key: "win-w", cwd: "C:\\wt\\orch-b", parent: "lead", status: "waiting" }), s({ key: "t", source: "local", cwd: "C:\\x" })], { id: "windows", label: "Windows" }),
+      ],
+      false,
+      NOW,
+    );
+    expect(keys(nodes[0].projects[0])).toEqual(["lead", "win-w"]);
+    expect(nodes[0].projects[0].members[0].host.id).toBe("windows");
+    expect(allKeys(nodes[1])).toEqual(["t"]);
+    expect(hostCountLabel(nodes[0])).toBe("1개 표시 · Paseo 1개");
+    expect(hostCountLabel(nodes[1])).toBe("2개 표시 · Paseo 1개 · 터미널 1개");
+    expect(attentionCounts(nodes)).toEqual({ waiting: 1, error: 0, working: 0 });
+  });
+
+  it("treats a missing parent as none and cuts cycles", () => {
+    const [node] = buildTree(
+      [
+        host([
+          s({ key: "orphan", cwd: "/wt/orch-x", parent: "gone" }),
+          s({ key: "c1", cwd: "/f/c1", parent: "c2" }),
+          s({ key: "c2", cwd: "/f/c2", parent: "c1" }),
+          s({ key: "self", cwd: "/f/self", parent: "self" }),
+        ]),
+      ],
+      false,
+      NOW,
+    );
+    // The cycle is cut at its smallest key, so c1 becomes the root and c2 its child.
+    expect(node.projects.map((p) => [p.label, ...keys(p)])).toEqual([
+      ["orch-x", "orphan"],
+      ["c1", "c1", "c2"],
+      ["self", "self"],
+    ]);
+  });
+
+  it("reads snapshots without parent at all", () => {
+    const old = s({ key: "x" }) as Partial<Session>;
+    delete old.parent;
+    const [node] = buildTree([host([old as Session, s({ key: "y" })])], false, NOW);
+    expect(allKeys(node).sort()).toEqual(["x", "y"]);
+  });
+
+  it("picks the lead: crew lead, then most children, then a root Paseo agent, then the rest", () => {
+    const parents = (rows: Row[], links: Record<string, string>) => new Map(rows.map((r) => [r, rows.find((p) => p.s.key === links[r.s.key]) ?? null]));
+    const a = row({ key: "a", updatedAt: NOW - 5 * HOUR });
+    const b = row({ key: "b", updatedAt: NOW - 4 * HOUR });
+    const c = row({ key: "c", updatedAt: NOW - 3 * HOUR });
+    const d = row({ key: "d", crew: "lead", updatedAt: NOW - 9 * HOUR });
+    const t = row({ key: "t", source: "local", updatedAt: NOW });
+    // (1) crew lead wins over a session with children.
+    let rows = [a, b, c, d];
+    expect(pickLead(rows, parents(rows, { b: "a", c: "a" })).s.key).toBe("d");
+    // (2) more children wins, then recent activity on a tie.
+    rows = [a, b, c, row({ key: "e" }), row({ key: "f" })];
+    expect(pickLead(rows, parents(rows, { e: "a", f: "a", c: "b" })).s.key).toBe("a");
+    expect(pickLead(rows, parents(rows, { e: "a", c: "b" })).s.key).toBe("b");
+    // (3) a root Paseo agent beats a newer terminal session.
+    rows = [t, a, b];
+    expect(pickLead(rows, parents(rows, {})).s.key).toBe("b");
+    // (4) otherwise the most recent.
+    rows = [row({ key: "t1", source: "local", updatedAt: NOW - HOUR }), row({ key: "t2", source: "local", updatedAt: NOW })];
+    expect(pickLead(rows, parents(rows, {})).s.key).toBe("t2");
+  });
+
+  it("shows an archived or old lead when a member is visible, and hides projects with nothing visible", () => {
+    const [node] = buildTree(
+      [
+        host([
+          s({ key: "lead", cwd: "/fake/roster", archived: true }),
+          s({ key: "w", cwd: "/wt/orch-1", parent: "lead", status: "working" }),
+          s({ key: "old-lead", cwd: "/fake/quiet", updatedAt: NOW - 40 * HOUR }),
+          s({ key: "old-w", cwd: "/wt/orch-2", parent: "old-lead", archived: true }),
+        ]),
+      ],
+      false,
+      NOW,
+    );
+    expect(node.projects.map(keys)).toEqual([["lead", "w"]]);
+    expect(node.projects[0].leadOutside).toBe(true);
+    expect(node.shown).toBe(1);
+    expect(attentionCounts([node])).toEqual({ waiting: 0, error: 0, working: 1 });
+  });
+
+  it("orders projects by the most urgent session, members included", () => {
+    const [node] = buildTree(
+      [
+        host([
+          s({ key: "a", cwd: "/f/a", status: "working" }),
+          s({ key: "b", cwd: "/f/b", updatedAt: NOW - 5 * HOUR }),
+          s({ key: "bw", cwd: "/wt/orch", parent: "b", status: "waiting", updatedAt: NOW - 6 * HOUR }),
+        ]),
+      ],
+      false,
+      NOW,
+    );
+    expect(node.projects.map((p) => p.label)).toEqual(["b", "a"]);
+  });
+
+  it("keeps the same counts with the archive toggle", () => {
+    const list = [s({ key: "l", archived: true }), s({ key: "w", parent: "l", cwd: "/wt/1", archived: true, status: "error" })];
+    const [off] = buildTree([host(list)], false, NOW);
+    const [on] = buildTree([host(list)], true, NOW);
+    expect(off.projects).toEqual([]);
+    expect(keys(on.projects[0])).toEqual(["l", "w"]);
+    expect(attentionCounts([on])).toEqual({ waiting: 0, error: 1, working: 0 });
   });
 });

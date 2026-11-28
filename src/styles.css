@@ -417,6 +417,11 @@ button:disabled {
   border-top: 1px solid var(--line);
 }
 
+/* Members sit one step in under the lead; meta and action columns keep their place at the right. */
+.srow.is-member {
+  padding-left: calc(var(--s3) + var(--s5));
+}
+
 .srow:last-child {
   border-bottom: 1px solid var(--line);
 }
@@ -453,6 +458,13 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+}
+
+.srow-lead {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--t-meta);
+  font-weight: 600;
 }
 
 .srow.is-archived .srow-title {

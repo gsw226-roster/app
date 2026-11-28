@@ -31,6 +31,8 @@ export interface Session {
   subagents: Subagent[];
   /** Crew member the session ran as. */
   crew: string | null;
+  /** Key of the Paseo agent that started this one, on any host. Missing in older snapshots. */
+  parent?: string | null;
 }
 
 export interface Host {
