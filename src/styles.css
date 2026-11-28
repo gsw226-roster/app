@@ -38,6 +38,8 @@
   /* Fixed widths so the meta and action columns line up across folders and hosts. */
   --meta-w: 76px;
   --act-w: 104px;
+  /* Spotlight cards share one width so a wrapped row stays in columns. */
+  --spot-w: 160px;
 
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -302,6 +304,118 @@ button:disabled {
 }
 .acct.acc-other {
   color: color-mix(in oklab, var(--acc-other) 80%, var(--ink));
+}
+
+/* Spotlight: leads of the teams at work, big, above the list */
+.spot {
+  padding: var(--s3) var(--s5);
+  border-bottom: 1px solid var(--line);
+}
+
+.spot-head {
+  margin: 0 0 var(--s2);
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.spot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* Cards in a row share the tallest one's height. */
+.spot-list > li {
+  display: flex;
+}
+
+.spot-card {
+  --row-bg: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: var(--spot-w);
+  padding: var(--s3) var(--s2);
+  border: 0;
+  /* Square, like list rows, so the waiting and error strip stays straight. */
+  border-radius: 0;
+  background: var(--row-bg);
+  font-size: var(--t-small);
+  color: var(--muted);
+  white-space: normal;
+}
+
+.spot-card:hover {
+  --row-bg: var(--hover);
+}
+
+.spot-card.is-waiting {
+  --row-bg: var(--waiting-bg);
+  box-shadow: inset 3px 0 0 var(--st-waiting);
+}
+
+.spot-card.is-error {
+  box-shadow: inset 3px 0 0 var(--st-error);
+}
+
+.spot-card .avatar {
+  margin-bottom: var(--s2);
+}
+
+/* The list's badge sizes, doubled for the big avatar. */
+.spot-card .badge {
+  right: 2px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 0 0 3px var(--badge-cut);
+}
+
+.spot-card .badge-waiting {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
+
+.spot-card .badge-error {
+  right: 4px;
+  bottom: 4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 2px;
+}
+
+.spot-project,
+.spot-name,
+.spot-line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spot-project {
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.spot-name {
+  color: var(--ink);
+}
+
+.spot-host {
+  font-size: var(--t-meta);
+}
+
+/* The team line wraps rather than hide its later counts. */
+.spot-team > span > span {
+  white-space: nowrap;
 }
 
 /* Tree */
@@ -987,6 +1101,7 @@ input[type="number"] {
 @media (max-width: 640px) {
   .top,
   .usages,
+  .spot,
   .tree {
     padding-left: var(--s3);
     padding-right: var(--s3);

@@ -155,6 +155,34 @@ export function attentionCounts(nodes: HostNode[]): { waiting: number; error: nu
   return { waiting: count("waiting"), error: count("error"), working: count("working") };
 }
 
+/** A quiet team stays in the spotlight this long after its last activity. */
+export const SPOTLIGHT_MS = 60 * 60 * 1000;
+export const SPOTLIGHT_MAX = 8;
+
+export interface Spot {
+  project: Project;
+  /** Host the project is shown under. */
+  host: Host;
+  /** The team's most urgent shown session. */
+  top: Row;
+  /** The team's latest activity. */
+  at: number;
+}
+
+/** Leads of teams that are busy, waiting, failed, or active within the hour: most urgent first, then most recent. */
+export function spotlight(nodes: HostNode[], now: number): Spot[] {
+  const spots: Spot[] = [];
+  for (const n of nodes)
+    for (const p of n.projects) {
+      const team = shownRows(p);
+      if (team.length === 0) continue;
+      const top = [...team].sort(byRowOrder)[0];
+      const at = Math.max(...team.map(recency));
+      if (rank(top.s) < 3 || now - at < SPOTLIGHT_MS) spots.push({ project: p, host: n.host, top, at });
+    }
+  return spots.sort((a, b) => rank(a.top.s) - rank(b.top.s) || b.at - a.at).slice(0, SPOTLIGHT_MAX);
+}
+
 /** `claude-opus-5-5` -> `opus 5.5`. Short names (`haiku`) and unknown forms stay as they are. */
 export function shortModel(model: string): string {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(model);

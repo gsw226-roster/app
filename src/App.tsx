@@ -5,6 +5,7 @@ import { Settings } from "./Settings";
 import { Accounts } from "./Accounts";
 import { Crew, crewLabel, findCrew } from "./Crew";
 import { OrgChart, seatBody } from "./OrgChart";
+import { Spotlight, leadAnchor } from "./Spotlight";
 import {
   agoLabel,
   attentionCounts,
@@ -18,6 +19,7 @@ import {
   resumeCommand,
   sessionTitle,
   shortModel,
+  spotlight,
   statusText,
   subagentSummary,
   syncLabel,
@@ -185,7 +187,12 @@ function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now, sub
   // The lead seat wears the lead's body unless the session ran as another crew member.
   const body = seatBody(s, place === "lead", crew.members);
   return (
-    <li className={`srow is-${place} is-${s.status} ${s.archived ? "is-archived" : ""}`}>
+    <li
+      className={`srow is-${place} is-${s.status} ${s.archived ? "is-archived" : ""}`}
+      // A spotlight card scrolls to and focuses its lead's row.
+      id={place === "member" ? undefined : leadAnchor(rowKey({ s, host }))}
+      tabIndex={place === "member" ? undefined : -1}
+    >
       <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} body={body} avoid={crew.bodies} />
       <div className="srow-body">
         <div className="srow-line">
@@ -387,6 +394,7 @@ export default function App() {
       </header>
 
       <UsageList accounts={snap?.accounts ?? []} now={now} />
+      <Spotlight spots={spotlight(tree, now)} crew={crew} now={now} hosts={tree.length} />
 
       <main className="tree">
         {!snap && <p className="empty">세션을 불러오는 중입니다.</p>}
