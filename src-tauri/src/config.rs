@@ -166,26 +166,19 @@ impl Default for SyncConfig {
 
 impl Default for AppConfig {
     fn default() -> Self {
-        AppConfig {
-            paseo_bin: default_paseo_bin(),
-            hosts: vec![
-                HostConfig {
-                    id: "mac".into(),
-                    label: "Mac".into(),
-                    host: Some("127.0.0.1:6767".into()),
-                    local: true,
-                    ..Default::default()
-                },
-                HostConfig {
-                    id: "windows".into(),
-                    label: "Windows".into(),
-                    host_file: Some("~/.paseo/windows-offer-url".into()),
-                    ..Default::default()
-                },
-            ],
-            notify: NotifyConfig::default(),
-            sync: SyncConfig::default(),
-        }
+        AppConfig { paseo_bin: default_paseo_bin(), hosts: default_hosts(), notify: NotifyConfig::default(), sync: SyncConfig::default() }
+    }
+}
+
+/// This machine first, at the local daemon; the other machine through its pairing-URL file.
+/// The local host id names this machine's sync file (`hosts/<id>.md`).
+fn default_hosts() -> Vec<HostConfig> {
+    let local = |id: &str, label: &str| HostConfig { id: id.into(), label: label.into(), host: Some("127.0.0.1:6767".into()), local: true, ..Default::default() };
+    let remote = |id: &str, label: &str| HostConfig { id: id.into(), label: label.into(), host_file: Some(format!("~/.paseo/{id}-offer-url")), ..Default::default() };
+    if cfg!(windows) {
+        vec![local("windows", "Windows"), remote("mac", "Mac")]
+    } else {
+        vec![local("mac", "Mac"), remote("windows", "Windows")]
     }
 }
 
@@ -194,7 +187,18 @@ fn default_paseo_bin() -> String {
     "/Applications/Paseo.app/Contents/Resources/bin/paseo".into()
 }
 
-#[cfg(not(target_os = "macos"))]
+/// The CLI bundled with the Paseo desktop app (per-user install). `paseo` on PATH is a `.cmd`
+/// shim that `Command` cannot find by name, and the npm one can lag behind the daemon.
+#[cfg(windows)]
+fn default_paseo_bin() -> String {
+    dirs::data_local_dir()
+        .unwrap_or_else(|| home().join("AppData").join("Local"))
+        .join(r"Programs\Paseo\resources\bin\paseo.cmd")
+        .to_string_lossy()
+        .into_owned()
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn default_paseo_bin() -> String {
     "paseo".into()
 }
@@ -253,5 +257,15 @@ mod tests {
         assert_eq!(c.notify.limit_percent, 80.0);
         assert_eq!(c.hosts.len(), 2);
         assert!(c.sync.enabled && c.sync.repo.ends_with("roster-sync"));
+    }
+
+    #[test]
+    fn default_hosts_put_this_machine_local() {
+        let hosts = AppConfig::default().hosts;
+        let (local, other) = if cfg!(windows) { ("windows", "mac") } else { ("mac", "windows") };
+        assert_eq!(hosts.iter().filter(|h| h.local).count(), 1);
+        assert_eq!((hosts[0].id.as_str(), hosts[0].local, hosts[0].host.as_deref()), (local, true, Some("127.0.0.1:6767")));
+        assert_eq!((hosts[1].id.as_str(), hosts[1].local, hosts[1].host.as_deref()), (other, false, None));
+        assert_eq!(hosts[1].host_file.as_deref(), Some(format!("~/.paseo/{other}-offer-url").as_str()));
     }
 }
