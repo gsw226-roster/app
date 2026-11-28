@@ -6,13 +6,27 @@ import { sessionTitle, statusText, subagentSummary } from "./tree";
 import type { HostNode, Row } from "./tree";
 import type { CrewMember, Session } from "./types";
 
-/** What a session wears, as Avatar props. A crew member keeps its own body. A lead (on the lead seat, or run as
- * `lead`) picks from every body by its id, so leads look different from each other; any other session picks from
- * the bodies no crew member wears (`worn`). */
-export function seatLook(s: Session, lead: boolean, members: CrewMember[], worn: readonly string[]): { body?: string; avoid: readonly string[] } {
+/** Whether a session counts as a lead: on the lead seat or run as `lead`, and not another crew member. */
+export function isLead(s: Session, lead: boolean, members: CrewMember[]): boolean {
+  const m = findCrew(members, s.crew);
+  return m ? m.id === "lead" : lead;
+}
+
+/** What a session wears, as Avatar props. A crew member keeps its own body. A lead wears the body picked for it
+ * (`picks`, by session id), or else picks from every body by its id, so leads look different from each other; any
+ * other session picks from the bodies no crew member wears (`worn`). */
+export function seatLook(
+  s: Session,
+  lead: boolean,
+  members: CrewMember[],
+  worn: readonly string[],
+  picks: Readonly<Record<string, string>> = {},
+): { body?: string; avoid: readonly string[] } {
   const m = findCrew(members, s.crew);
   if (m && m.id !== "lead") return { body: m.avatar, avoid: worn };
-  return { avoid: lead || m ? [] : worn };
+  if (!isLead(s, lead, members)) return { avoid: worn };
+  const body = picks[s.sessionId ?? s.key];
+  return body ? { body, avoid: [] } : { avoid: [] };
 }
 
 interface Size {
@@ -63,13 +77,14 @@ interface SeatProps {
   shownOn: string;
   members: CrewMember[];
   bodies: string[];
+  picks: Readonly<Record<string, string>>;
   open: ReadonlySet<string>;
   onToggle: (key: string) => void;
   /** Branches drawn under this seat after its subagent bundle: the lead's members. */
   children?: ReactNode[];
 }
 
-function Seat({ row, lead, shownOn, members, bodies, open, onToggle, children = [] }: SeatProps) {
+function Seat({ row, lead, shownOn, members, bodies, picks, open, onToggle, children = [] }: SeatProps) {
   const { s, host } = row;
   const key = rowKey(row);
   const m = findCrew(members, s.crew);
@@ -79,7 +94,7 @@ function Seat({ row, lead, shownOn, members, bodies, open, onToggle, children = 
   const expanded = open.has(key);
   const node = (
     <div className={`oc-node oc-seat is-${s.status} ${s.archived ? "is-archived" : ""}`} title={title.text}>
-      <Avatar id={s.sessionId ?? s.key} status={s.status} size={28} {...seatLook(s, lead, members, bodies)} />
+      <Avatar id={s.sessionId ?? s.key} status={s.status} size={28} {...seatLook(s, lead, members, bodies, picks)} />
       <div className="oc-text">
         <div className="oc-line">
           {lead && <span className="srow-lead">팀장</span>}
@@ -123,13 +138,15 @@ function Seat({ row, lead, shownOn, members, bodies, open, onToggle, children = 
 export interface OrgChartViewProps {
   tree: HostNode[];
   members: CrewMember[];
+  /** Bodies picked for leads, by session id. */
+  picks?: Readonly<Record<string, string>>;
   /** Sessions (`host:key`) whose subagents are spread out. */
   open: ReadonlySet<string>;
   onToggle: (key: string) => void;
 }
 
 /** Computer -> project -> lead -> members -> subagents, drawn left to right from the list's own `buildTree` result. */
-export function OrgChartView({ tree, members, open, onToggle }: OrgChartViewProps) {
+export function OrgChartView({ tree, members, picks = {}, open, onToggle }: OrgChartViewProps) {
   if (tree.length === 0) return <p className="hint">표시할 컴퓨터가 없습니다.</p>;
   const bodies = members.map((m) => m.avatar);
   return (
@@ -146,7 +163,7 @@ export function OrgChartView({ tree, members, open, onToggle }: OrgChartViewProp
             </div>
           }
           kids={projects.map((p) => {
-            const seat = { shownOn: host.id, members, bodies, open, onToggle };
+            const seat = { shownOn: host.id, members, bodies, picks, open, onToggle };
             return (
               <Branch
                 key={p.path}
@@ -172,7 +189,7 @@ export function OrgChartView({ tree, members, open, onToggle }: OrgChartViewProp
   );
 }
 
-export function OrgChart({ tree, members, onClose }: { tree: HostNode[]; members: CrewMember[]; onClose: () => void }) {
+export function OrgChart({ tree, members, picks, onClose }: { tree: HostNode[]; members: CrewMember[]; picks: Readonly<Record<string, string>>; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -215,7 +232,7 @@ export function OrgChart({ tree, members, onClose }: { tree: HostNode[]; members
         {/* The frame takes the scaled size, so the canvas scrolls only at actual size. */}
         <div className="oc-frame" style={{ width: Math.floor(size.content.w * scale), height: Math.floor(size.content.h * scale) }}>
           <div ref={content} className="oc-fit" style={{ transform: scale < 1 ? `scale(${scale})` : undefined, "--oc-cols": size.cols } as CSSProperties}>
-            <OrgChartView tree={tree} members={members} open={open} onToggle={toggle} />
+            <OrgChartView tree={tree} members={members} picks={picks} open={open} onToggle={toggle} />
           </div>
         </div>
       </div>

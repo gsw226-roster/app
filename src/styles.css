@@ -330,7 +330,19 @@ button:disabled {
 
 /* Cards in a row share the tallest one's height. */
 .spot-list > li {
+  position: relative;
   display: flex;
+}
+
+/* Over the card's corner, apart from the card's own button that scrolls to the lead's row. */
+.spot-pick {
+  position: absolute;
+  top: var(--s1);
+  right: var(--s1);
+}
+
+.spot-list > li:hover .spot-pick {
+  color: var(--ink);
 }
 
 .spot-card {
@@ -1007,6 +1019,41 @@ button:disabled {
   .bot-smile {
     transition: none;
   }
+}
+
+/* A lead's avatar opens its body picker. */
+.avatar-pick {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r1);
+  background: none;
+}
+
+.pick-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: var(--s2);
+}
+
+.pick-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  width: 100%;
+  padding: var(--s2) var(--s1);
+  border-color: transparent;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.pick-cell[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 /* Settings */

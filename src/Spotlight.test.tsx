@@ -29,7 +29,7 @@ const s = (key: string, over: Partial<Session> = {}): Session => ({
 const host = (sessions: Session[]): Host => ({ id: "mac", label: "Mac", connected: true, error: null, local: true, sessions });
 const render = (sessions: Session[]) => {
   const tree = buildTree([host(sessions)], false, NOW);
-  return renderToStaticMarkup(<Spotlight spots={spotlight(tree, NOW)} crew={{ members: [], bodies: [] }} now={NOW} hosts={1} />);
+  return renderToStaticMarkup(<Spotlight spots={spotlight(tree, NOW)} crew={{ members: [], bodies: [], picks: {}, pick: () => {} }} now={NOW} hosts={1} />);
 };
 
 describe("spotlight row", () => {
@@ -45,5 +45,10 @@ describe("spotlight row", () => {
     expect(html).toContain("직원 1명");
     expect(html).toContain('<span class="status status-working">작업 중 1</span>');
     expect(html).toMatch(/class="spot-card is-waiting"/);
+  });
+
+  it("puts a picker button beside the card, not inside it", () => {
+    const html = render([s("l", { status: "waiting" }), s("m", { parent: "l", cwd: "/wt/1", status: "working" })]);
+    expect(html).toMatch(/<\/button><button[^>]*aria-label="alpha 팀장 아바타 바꾸기"[^>]*>바꾸기<\/button><\/li>/);
   });
 });

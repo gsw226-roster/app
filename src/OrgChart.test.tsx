@@ -182,6 +182,16 @@ describe("org chart", () => {
     // Other sessions stay off the bodies crew members wear.
     expect(seatLook(s({}), false, crew, worn)).toEqual({ avoid: worn });
   });
+
+  it("dresses a lead in the body picked for it, and ignores picks for anyone else", () => {
+    const worn = crew.map((m) => m.avatar);
+    const id = s({}).sessionId ?? s({}).key;
+    const picks = { [id]: "cat" };
+    expect(seatLook(s({}), true, crew, worn, picks)).toEqual({ body: "cat", avoid: [] });
+    expect(seatLook(s({ crew: "lead" }), false, crew, worn, picks)).toEqual({ body: "cat", avoid: [] });
+    expect(seatLook(s({ crew: "frontend" }), true, crew, worn, picks)).toEqual({ body: "star", avoid: worn });
+    expect(seatLook(s({}), false, crew, worn, picks)).toEqual({ avoid: worn });
+  });
 });
 
 describe("fitScale", () => {
