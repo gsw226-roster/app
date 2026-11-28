@@ -1,60 +1,68 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Avatar, pattern } from "./Avatar";
+import { Avatar, look } from "./Avatar";
 import type { Status } from "./types";
 
 const ids = Array.from({ length: 200 }, (_, i) => `fake-session-${i.toString(36)}-${(i * 7919) % 1000}`);
-const draw = (id: string, size = 32, status: Status = "idle", account: string | null = "main") =>
+const draw = (id: string, size = 36, status: Status = "idle", account: string | null = "main") =>
   renderToStaticMarkup(<Avatar id={id} account={account} status={status} size={size} />);
-const marks = (html: string) => html.match(/<path[^>]*>/g)?.join("") ?? "";
+const eyes = (html: string) => html.match(/<g class="bot-eyes">(.*?)<\/g>/)?.[1] ?? "";
+const STATUSES: Status[] = ["working", "waiting", "error", "done", "idle", "unknown"];
 
 describe("Avatar", () => {
-  it("draws the same mark for the same id", () => {
+  it("draws the same bot for the same id", () => {
     expect(draw("fake-a")).toBe(draw("fake-a"));
     expect(draw("fake-a", 18)).toBe(draw("fake-a", 18));
   });
 
-  it("gives nearly every id its own mark at 32px", () => {
-    expect(new Set(ids.map((id) => marks(draw(id)))).size).toBeGreaterThanOrEqual(195);
+  it("gives 200 ids a wide spread of looks", () => {
+    const looks = ids.map(look);
+    const combo = (l: ReturnType<typeof look>) => `${l.body}/${l.color}/${l.hat}/${l.gap}/${l.eye}/${l.mouth}/${l.blush}`;
+    expect(new Set(looks.map(combo)).size).toBeGreaterThanOrEqual(195);
+    expect(new Set(looks.map((l) => `${l.body}/${l.color}/${l.hat}`)).size).toBeGreaterThanOrEqual(120);
+    // Every trait value shows up.
+    expect(new Set(looks.map((l) => l.body)).size).toBe(6);
+    expect(new Set(looks.map((l) => l.color)).size).toBe(8);
+    expect(new Set(looks.map((l) => l.hat)).size).toBe(6);
+    expect(new Set(looks.map((l) => l.mouth)).size).toBe(4);
   });
 
-  it("never leaves a 32px tile blank", () => {
-    for (const id of ids) expect(draw(id).match(/<path/g)!.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("draws one shape below 24px, spread evenly over shape × rotation", () => {
-    const counts = new Map<string, number>();
-    for (const id of ids) {
-      const small = draw(id, 18);
-      expect(small.match(/<path/g)!.length).toBe(1);
-      expect(small).not.toContain("avatar-accent");
-      expect(small).toContain('stroke-width="1.5"');
-      const m = marks(small);
-      counts.set(m, (counts.get(m) ?? 0) + 1);
+  it("gives every status its own eyes", () => {
+    for (const id of ids.slice(0, 20)) {
+      const shown = STATUSES.map((s) => eyes(draw(id, 36, s)));
+      expect(shown.every(Boolean)).toBe(true);
+      expect(new Set(shown).size).toBe(STATUSES.length);
     }
-    // 5 non-square shapes: dot (1 look) + quarter, half, triangle, bar (4 turns each) = 17.
-    expect(counts.size).toBeGreaterThanOrEqual(16);
-    expect(Math.max(...counts.values())).toBeLessThanOrEqual(30);
   });
 
-  it("never puts two marks side by side in a row (they read as eyes)", () => {
-    const MARKS = [3, 5, 6]; // half circle, dot, bar
-    for (let i = 0; i < 400; i++) {
-      const { cells } = pattern(`fake-face-${i}`);
-      for (const row of [0, 2]) {
-        const pair = [cells[row].cell.shape, cells[row + 1].cell.shape];
-        expect(pair.every((s) => MARKS.includes(s)), `fake-face-${i}`).toBe(false);
-      }
+  it("keeps the body and color when the status changes", () => {
+    const body = (html: string) => html.match(/<path class="bot-body"[^>]*>/)![0];
+    const fill = (html: string) => html.match(/--bot-fill:[^;"]*/)![0];
+    for (const s of STATUSES) {
+      expect(body(draw("fake-d", 36, s))).toBe(body(draw("fake-d")));
+      expect(fill(draw("fake-d", 36, s))).toBe(fill(draw("fake-d", 18)));
+    }
+  });
+
+  it("draws only a body and two dot eyes below 24px", () => {
+    for (const id of ids.slice(0, 40)) {
+      const small = draw(id, 18, "waiting");
+      expect(small).toContain("avatar-sm");
+      expect(small).not.toContain("bot-hat");
+      expect(small).not.toContain("bot-blush");
+      expect(small).not.toContain("bot-line");
+      expect(small.match(/<circle/g)!.length).toBe(2);
     }
   });
 
   it("badges only working, waiting and error", () => {
-    for (const s of ["working", "waiting", "error"] as const) expect(draw("fake-b", 32, s)).toContain(`badge badge-${s}`);
-    for (const s of ["done", "idle", "unknown"] as const) expect(draw("fake-b", 32, s)).not.toContain("badge");
+    for (const s of ["working", "waiting", "error"] as const) expect(draw("fake-b", 36, s)).toContain(`badge badge-${s}`);
+    for (const s of ["done", "idle", "unknown"] as const) expect(draw("fake-b", 36, s)).not.toContain("badge");
   });
 
-  it("marks the account on the tile", () => {
-    expect(draw("fake-c", 32, "idle", "work")).toContain("acc-work");
-    expect(draw("fake-c", 32, "idle", null)).toContain("acc-unknown");
+  it("marks the account on the outline", () => {
+    expect(draw("fake-c", 36, "idle", "work")).toContain("acc-work");
+    expect(draw("fake-c", 36, "idle", "other")).toContain("acc-other");
+    expect(draw("fake-c", 36, "idle", null)).toContain("acc-unknown");
   });
 });

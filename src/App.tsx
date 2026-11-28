@@ -155,7 +155,7 @@ function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accoun
   const pending = s.pendingPermissions > 0 ? ` ${s.pendingPermissions}건` : "";
   return (
     <li className={`srow is-${s.status} ${s.archived ? "is-archived" : ""}`}>
-      <Avatar id={s.sessionId ?? s.key} account={s.account} status={s.status} />
+      <Avatar id={s.sessionId ?? s.key} account={s.account} status={s.status} size={36} />
       <div className="srow-body">
         <div className="srow-line">
           <span className={`srow-title ${title.named ? "" : "is-unnamed"}`} title={title.text}>

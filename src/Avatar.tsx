@@ -1,6 +1,7 @@
+import type { CSSProperties, ReactNode } from "react";
 import type { Status } from "./types";
 
-/** FNV-1a, so the same session id always draws the same mark. */
+/** FNV-1a, so the same session id always draws the same bot. */
 export function hash(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
@@ -16,24 +17,7 @@ export function accountClass(account: string | null): string {
   return "acc-other";
 }
 
-// Cell shapes in a unit cell centred on 0 (edges at ±0.5). "" is an empty cell.
-const SHAPES = [
-  "",
-  "M-.5-.5H.5V.5H-.5Z", // square
-  "M-.5 .5V-.5A1 1 0 0 1 .5 .5Z", // quarter circle
-  "M-.5 .5A.5 .5 0 0 1 .5 .5Z", // half circle
-  "M-.5-.5L.5 .5H-.5Z", // triangle
-  "M0-.3A.3 .3 0 1 1 0 .3A.3 .3 0 1 1 0-.3Z", // dot
-  "M-.5 0H.5V.5H-.5Z", // bar
-];
-
-type Cell = { shape: number; rot: number };
-
-// Dots, bars and half circles are small, detached marks: two of them side by side
-// in a row read as a pair of eyes, and the tile turns into a face.
-const MARKS = new Set([3, 5, 6]);
-
-/** mulberry32: stretches the 32-bit hash over every cell choice. */
+/** mulberry32: stretches the 32-bit hash over every trait choice. */
 function rng(seed: number) {
   let a = seed;
   return () => {
@@ -44,80 +28,156 @@ function rng(seed: number) {
   };
 }
 
-/**
- * A 2×2 grid mirrored across one of its diagonals, so the cells read as one
- * emblem. (Left-right mirroring made faces; a half turn left only two free cells,
- * too few looks.) `accent` is a cell on the mirror line, so the one
- * account-coloured cell stays single. Exported for tests.
- */
-export function pattern(id: string, withAccent = true) {
+const ellipse = (cx: number, cy: number, rx: number, ry: number) =>
+  `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
+const rrect = (x: number, y: number, w: number, h: number, r: number) =>
+  `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+
+// Bodies in a 32-unit box, all ending near y=30.5. `top` is where head pieces attach.
+const BODIES = [
+  { d: ellipse(16, 19.5, 11, 11), top: 8.5 }, // round
+  { d: ellipse(16, 21, 12.5, 9.5), top: 11.5 }, // wide
+  { d: rrect(6, 8.5, 20, 22, 10), top: 8.5 }, // capsule
+  { d: rrect(4.5, 9.5, 23, 21, 8.5), top: 9.5 }, // soft square
+  { d: "M16 8.5C22.5 8.5 27 16 27 22C27 27.5 22 30.5 16 30.5C10 30.5 5 27.5 5 22C5 16 9.5 8.5 16 8.5Z", top: 8.5 }, // egg
+  { d: "M16 9.5C23.5 9.5 27.5 15 27.5 22C27.5 28 25.5 30.5 21 30.5H11C6.5 30.5 4.5 28 4.5 22C4.5 15 8.5 9.5 16 9.5Z", top: 9.5 }, // gumdrop
+];
+const HATS = ["none", "antenna", "antennae", "ears", "cat", "sprout"] as const;
+const MOUTHS = ["none", "smile", "o", "flat"] as const;
+const GAPS = [3.8, 4.6, 5.4];
+const EYES = [1.7, 1.85, 2];
+const COLORS = 8;
+
+/** The traits a session id picks. Exported for tests. */
+export function look(id: string) {
   const r = rng(hash(id));
-  // Pick among the 19 distinct looks, so empty, square and dot (which look the
-  // same at every turn) are not four times as common as the rest.
-  const pick = (): Cell => {
-    const n = Math.floor(r() * 19);
-    if (n < 3) return { shape: [0, 1, 5][n], rot: 0 };
-    return { shape: [2, 3, 4, 6][(n - 3) >> 2], rot: ((n - 3) & 3) * 90 };
+  const pick = (n: number) => Math.floor(r() * n);
+  return {
+    body: pick(BODIES.length),
+    color: pick(COLORS) + 1,
+    hat: HATS[pick(HATS.length)],
+    gap: pick(GAPS.length),
+    eye: pick(EYES.length),
+    mouth: MOUTHS[pick(MOUTHS.length)],
+    blush: r() < 0.5,
+    // Spreads blinks and bobs so a list of working bots doesn't move in step.
+    delay: pick(4000),
   };
-  const anti = r() < 0.5; // mirror across the top-right to bottom-left diagonal
-  let cells: { x: number; y: number; cell: Cell; flip: string }[] = [];
-  // Redraw nearly blank tiles (fewer than two inked cells), the solid all-square
-  // block, and faces (a row holding two marks).
-  do {
-    const own = new Map<string, Cell>();
-    cells = [];
-    for (let y = 0; y < 2; y++)
-      for (let x = 0; x < 2; x++) {
-        const mirrored = anti ? x + y > 1 : x > y;
-        const key = !mirrored ? `${x},${y}` : anti ? `${1 - y},${1 - x}` : `${y},${x}`;
-        if (!own.has(key)) own.set(key, pick());
-        const flip = !mirrored ? "" : anti ? " matrix(0 -1 -1 0 0 0)" : " matrix(0 1 1 0 0 0)";
-        cells.push({ x, y, cell: own.get(key)!, flip });
-      }
-  } while (
-    cells.filter((c) => c.cell.shape).length < 2 ||
-    cells.every((c) => c.cell.shape === 1) ||
-    [0, 2].some((i) => MARKS.has(cells[i].cell.shape) && MARKS.has(cells[i + 1].cell.shape))
-  );
-  const selfCells = cells.filter((c) => (anti ? c.x + c.y === 1 : c.x === c.y));
-  const accent = withAccent ? selfCells[Math.floor(r() * 3)] : undefined;
-  if (accent && !accent.cell.shape) accent.cell.shape = 1;
-  return { cells, accent };
+}
+
+function hat(kind: (typeof HATS)[number], t: number) {
+  switch (kind) {
+    case "antenna":
+      return (
+        <>
+          <path d={`M16 ${t + 1}V${t - 3.2}`} />
+          <circle cx={16} cy={t - 4.6} r={1.9} />
+        </>
+      );
+    case "antennae":
+      return (
+        <>
+          <path d={`M13 ${t + 1.5}L11 ${t - 2.6}M19 ${t + 1.5}L21 ${t - 2.6}`} />
+          <circle cx={10.5} cy={t - 3.8} r={1.5} />
+          <circle cx={21.5} cy={t - 3.8} r={1.5} />
+        </>
+      );
+    case "ears":
+      return (
+        <>
+          <circle cx={8.6} cy={t + 2.6} r={3.4} />
+          <circle cx={23.4} cy={t + 2.6} r={3.4} />
+        </>
+      );
+    case "cat":
+      return (
+        <path
+          d={`M6.8 ${t + 6}L7.6 ${t - 1.2}Q7.9 ${t - 2.6} 9.1 ${t - 1.8}L14 ${t + 1.6}ZM25.2 ${t + 6}L24.4 ${t - 1.2}Q24.1 ${t - 2.6} 22.9 ${t - 1.8}L18 ${t + 1.6}Z`}
+        />
+      );
+    case "sprout":
+      return (
+        <>
+          <path d={`M16 ${t + 1}V${t - 2.6}`} />
+          <path d={`M16 ${t - 2.6}C15.4 ${t - 5} 12.6 ${t - 5.6} 11.4 ${t - 4.4}C12.4 ${t - 2.6} 14.6 ${t - 2.2} 16 ${t - 2.6}Z`} />
+          <path d={`M16 ${t - 2.6}C16.6 ${t - 5} 19.4 ${t - 5.6} 20.6 ${t - 4.4}C19.6 ${t - 2.6} 17.4 ${t - 2.2} 16 ${t - 2.6}Z`} />
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+/** One eye. The status sets the expression; the id only sets its size and spacing. */
+function eye(status: Status, x: number, y: number, r: number, left: boolean) {
+  switch (status) {
+    case "working": // wide awake: tall eyes
+      return <ellipse className="bot-ink" cx={x} cy={y} rx={r * 0.85} ry={r * 1.3} />;
+    case "waiting": // big, looking up at you
+      return (
+        <>
+          <circle className="bot-ink" cx={x} cy={y - 0.9} r={r * 1.3} />
+          <circle className="bot-shine" cx={x + r * 0.45} cy={y - 0.9 - r * 0.5} r={r * 0.5} />
+        </>
+      );
+    case "error": // dazed: hollow, uneven eyes
+      return <circle className="bot-line" cx={x} cy={y} r={left ? r * 1.05 : r * 0.75} />;
+    case "done": // smiling eyes
+      return <path className="bot-line" d={`M${x - r} ${y + 0.7}a${r} ${r} 0 0 1 ${2 * r} 0`} />;
+    case "idle": // sleepy
+      return <path className="bot-line" d={`M${x - r} ${y + 0.4}h${2 * r}`} />;
+    default: // plain, small dots
+      return <circle className="bot-ink" cx={x} cy={y} r={r * 0.8} />;
+  }
+}
+
+function mouth(kind: (typeof MOUTHS)[number], status: Status, y: number): ReactNode {
+  if (status === "error") return <path className="bot-line" d={`M14 ${y}q1 -1 2 0t2 0`} />;
+  if (kind === "smile") return <path className="bot-line" d={`M14.6 ${y - 0.4}q1.4 1.5 2.8 0`} />;
+  if (kind === "o") return <circle className="bot-ink" cx={16} cy={y} r={0.9} />;
+  if (kind === "flat") return <path className="bot-line" d={`M15 ${y}h2`} />;
+  return null;
 }
 
 export function Avatar({ id, account, status, size = 32 }: { id: string; account: string | null; status: Status; size?: number }) {
   const small = size < 24;
-  const border = small ? 1.5 : 2;
-  const inset = border + (small ? 1.5 : 2.5);
-  const { cells, accent } = pattern(id, !small);
-  // Below 24px a 2×2 grid turns to noise: draw one cell's shape, full size. Skip
-  // squares when another shape exists, since a full square is just a grey block.
-  const first = cells.find((c) => c.cell.shape > 1) ?? cells.find((c) => c.cell.shape)!;
-  const shown = small ? [{ ...first, x: 0, y: 0, flip: "" }] : cells;
-  const cell = (size - 2 * inset) / (small ? 1 : 2);
+  const t = look(id);
+  const body = BODIES[t.body];
+  const fy = (body.top + 30.5) / 2 + 0.8;
+  const gap = GAPS[t.gap];
   const signal = status === "working" || status === "waiting" || status === "error";
+  // Small bots drop their head pieces, so the view crops to the body alone.
+  const view = small ? "3 7 26 25" : "0 0 32 32";
+  const eyeR = small ? 2.3 : EYES[t.eye];
+  const face = small ? (
+    [-1, 1].map((s) => <circle key={s} className="bot-ink" cx={16 + s * gap} cy={fy} r={eyeR} />)
+  ) : (
+    <>
+      {t.blush && (
+        <g className="bot-blush">
+          <ellipse cx={16 - gap - 2.6} cy={fy + 2.4} rx={1.6} ry={1} />
+          <ellipse cx={16 + gap + 2.6} cy={fy + 2.4} rx={1.6} ry={1} />
+        </g>
+      )}
+      <g className="bot-eyes">
+        {eye(status, 16 - gap, fy, eyeR, true)}
+        {eye(status, 16 + gap, fy, eyeR, false)}
+      </g>
+      {mouth(t.mouth, status, fy + 3.6)}
+    </>
+  );
   return (
-    <span className={`avatar ${small ? "avatar-sm " : ""}${accountClass(account)}`} style={{ width: size, height: size }} aria-hidden="true">
-      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size}>
-        <rect
-          className="avatar-tile"
-          x={border / 2}
-          y={border / 2}
-          width={size - border}
-          height={size - border}
-          rx={size * 0.24}
-          strokeWidth={border}
-        />
-        {shown.map((c, i) =>
-          c.cell.shape ? (
-            <path
-              key={i}
-              className={c === accent ? "avatar-accent" : "avatar-mark"}
-              d={SHAPES[c.cell.shape]}
-              transform={`translate(${inset + (c.x + 0.5) * cell} ${inset + (c.y + 0.5) * cell}) scale(${cell})${c.flip} rotate(${c.cell.rot})`}
-            />
-          ) : null,
-        )}
+    <span
+      className={`avatar ${small ? "avatar-sm " : ""}${accountClass(account)} is-${status}`}
+      style={{ width: size, height: size, "--bot-fill": `var(--bot-${t.color})`, "--bot-delay": `-${t.delay}ms` } as CSSProperties}
+      aria-hidden="true"
+    >
+      <svg viewBox={view} width={size} height={size}>
+        <g className="bot" strokeWidth={small ? 1.9 : 1.6}>
+          {!small && <g className="bot-hat">{hat(t.hat, body.top)}</g>}
+          <path className="bot-body" d={body.d} />
+          {face}
+        </g>
       </svg>
       {signal && <span className={`badge badge-${status}`} />}
     </span>
