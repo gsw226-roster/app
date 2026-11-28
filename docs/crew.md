@@ -18,6 +18,9 @@
 | releaser | 강아지 | 통합·릴리스 | puppy | sonnet | finishing-a-development-branch, verification-before-completion | 전부 |
 | explorer | 올챙이 | 코드 탐색 | tadpole | haiku | graphify | Read, Grep, Glob, Bash, Skill |
 | experimenter | 공룡 | 학습·실험 | dino | opus | 없음 | 전부 |
+| lead | 도토리 | 팀장·지휘 | acorn | opus | dispatching-parallel-agents, paseo | 전부 |
+
+`lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다.
 
 `skills`는 시작할 때 전문을 컨텍스트에 넣는 목록이다. 여기 없는 스킬도 Skill 도구로 그때그때 불러 쓸 수 있다(도구를 `tools`로 제한한 직원은 `Skill`을 넣어 두었다). 그래서 직원마다 늘 필요한 것 1~3개만 넣었다.
 
@@ -46,7 +49,7 @@ avatar: koala
 - 목록은 `skills:` 다음 줄부터 `  - 이름`.
 - Claude Code가 읽는 항목: `name`(파일 이름과 같은 영문 id), `description`, `model`, `color`, `tools` 또는 `disallowedTools`(쉼표로 구분한 문자열), `skills`.
 - roster가 읽는 항목: `displayName`(한글 이름), `role`(화면에 그대로 보이는 직무), `avatar`(`src/avatars.ts`의 몸 키, 직원끼리 겹치지 않게).
-- `color`는 Claude Code가 8가지만 받아서 12명 중 몇은 같은 색을 쓴다.
+- `color`는 Claude Code가 8가지만 받아서 13명 중 몇은 같은 색을 쓴다.
 
 ## 직원을 추가하거나 고치기
 
