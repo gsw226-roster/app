@@ -19,6 +19,8 @@ npm run tauri build
 
 APP=/Applications/roster.app
 pkill -f "$APP/Contents/MacOS/roster" || true
+# Opening while the old process is still exiting fails with LaunchServices error -600.
+while pgrep -f "$APP/Contents/MacOS/roster" >/dev/null; do sleep 0.2; done
 rm -rf "$APP"
 ditto src-tauri/target/release/bundle/macos/roster.app "$APP"
 open "$APP"
