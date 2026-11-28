@@ -1102,3 +1102,215 @@ input[type="number"] {
   font-size: var(--t-meta);
   overflow-wrap: anywhere;
 }
+
+/* Org chart dialog: computer -> project -> lead -> members -> subagents, left to right.
+   Every branch is a row of [node][kids]; nodes sit at the top of their branch, and the
+   elbows are drawn by pseudo elements at --oc-y, the vertical middle of a node. */
+.settings.orgchart {
+  width: calc(100vw - 48px);
+  max-width: none;
+  height: calc(100vh - 48px);
+  max-height: none;
+  overflow: hidden;
+  padding: var(--s4) var(--s5);
+}
+
+.orgchart[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.oc-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--s4);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+}
+
+.oc-tree,
+.oc-kids {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.oc-tree {
+  display: grid;
+  gap: var(--s5);
+  width: max-content;
+}
+
+.oc-branch {
+  --oc-y: 22px;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+}
+
+.oc-kids {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-left: var(--s4);
+}
+
+/* Parent stub, from the node's right edge to the kids' vertical line. */
+.oc-kids::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--s4));
+  width: var(--s4);
+  top: var(--oc-y);
+  border-top: 1px solid var(--line);
+}
+
+.oc-kids > li {
+  padding-left: var(--s4);
+  padding-bottom: var(--s2);
+}
+
+.oc-kids > li:last-child {
+  padding-bottom: 0;
+}
+
+.oc-kids > li::before,
+.oc-kids > li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  border-color: var(--line);
+  border-style: solid;
+  border-width: 0;
+}
+
+/* Vertical line through the siblings, from the first child's middle to the last child's. */
+.oc-kids > li::before {
+  top: 0;
+  bottom: 0;
+  border-left-width: 1px;
+}
+
+.oc-kids > li:first-child::before {
+  top: var(--oc-y);
+}
+
+.oc-kids > li:last-child::before {
+  bottom: auto;
+  height: var(--oc-y);
+}
+
+.oc-kids > li:only-child::before {
+  display: none;
+}
+
+.oc-kids > li::after {
+  top: var(--oc-y);
+  width: var(--s4);
+  border-top-width: 1px;
+}
+
+.oc-node {
+  --row-bg: var(--panel);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 44px;
+  max-width: 260px;
+  padding: 0 var(--s3);
+  background: var(--row-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  white-space: nowrap;
+}
+
+.oc-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.oc-host {
+  font-size: var(--t-host);
+}
+
+.oc-host .oc-name {
+  font-weight: 700;
+}
+
+.oc-host.is-off {
+  color: var(--muted);
+}
+
+.oc-project .oc-name {
+  font-weight: 600;
+}
+
+.oc-seat.is-waiting {
+  --row-bg: var(--waiting-bg);
+  border-color: var(--st-waiting);
+}
+
+.oc-seat.is-archived .oc-name {
+  color: var(--muted);
+}
+
+.oc-text {
+  display: grid;
+  min-width: 0;
+}
+
+.oc-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.oc-sub {
+  font-size: var(--t-small);
+}
+
+.oc-role {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* The bundle is shorter than a seat; its margins keep its middle on the seat's line. */
+.oc-bundle {
+  height: 32px;
+  margin: 6px 0;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--panel);
+}
+
+.oc-bundle:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+/* Subagent rows are shorter; the column starts lower so the first one lines up with the bundle. */
+.is-bundle > .oc-kids {
+  padding-top: 8px;
+}
+
+.oc-branch.is-sub {
+  --oc-y: 14px;
+}
+
+.oc-kids > li.is-sub:not(:last-child) {
+  padding-bottom: var(--s1);
+}
+
+.oc-subagent {
+  height: 28px;
+  padding: 0 var(--s2);
+  font-size: var(--t-small);
+}

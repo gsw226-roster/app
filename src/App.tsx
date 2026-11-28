@@ -4,6 +4,7 @@ import { Avatar, accountClass } from "./Avatar";
 import { Settings } from "./Settings";
 import { Accounts } from "./Accounts";
 import { Crew, crewLabel, findCrew } from "./Crew";
+import { OrgChart, seatBody } from "./OrgChart";
 import {
   agoLabel,
   attentionCounts,
@@ -177,7 +178,7 @@ function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now }: S
   const pending = s.pendingPermissions > 0 ? ` ${s.pendingPermissions}건` : "";
   const member = findCrew(crew.members, s.crew);
   // The lead seat wears the lead's body unless the session ran as another crew member.
-  const body = member?.avatar ?? (place === "lead" ? findCrew(crew.members, "lead")?.avatar : undefined);
+  const body = seatBody(s, place === "lead", crew.members);
   return (
     <li className={`srow is-${place} is-${s.status} ${s.archived ? "is-archived" : ""}`}>
       <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} body={body} avoid={crew.bodies} />
@@ -241,6 +242,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [crewOpen, setCrewOpen] = useState(false);
+  const [orgOpen, setOrgOpen] = useState(false);
   const crew = useMemo<CrewInfo>(() => {
     const members = snap?.crew ?? [];
     return { members, bodies: members.map((m) => m.avatar) };
@@ -275,6 +277,9 @@ export default function App() {
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           보관 포함
         </label>
+        <button type="button" onClick={() => setOrgOpen(true)}>
+          조직도
+        </button>
         <button type="button" onClick={() => setCrewOpen(true)}>
           직원
         </button>
@@ -341,6 +346,7 @@ export default function App() {
       </main>
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
       {accountsOpen && <Accounts onClose={() => setAccountsOpen(false)} />}
+      {orgOpen && <OrgChart tree={tree} members={crew.members} onClose={() => setOrgOpen(false)} />}
       {crewOpen && <Crew members={crew.members} onClose={() => setCrewOpen(false)} />}
     </div>
   );
