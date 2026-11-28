@@ -630,6 +630,43 @@ mod tests {
         assert!(h.join(".claude/projects").is_dir() && h.join(".claude/settings.json").is_file());
     }
 
+    /// Windows: folders become junctions, files unchanged copies; removal leaves main intact.
+    #[cfg(windows)]
+    #[test]
+    fn add_account_uses_junctions_and_copies_and_removes_cleanly() {
+        let t = home();
+        let (h, data) = (&t.0, t.0.join("data"));
+        let p = preview(add("side"), h, &data).unwrap();
+        assert!(!h.join(".claude-side").exists());
+        apply(&p, h, &data).unwrap();
+        let dir = h.join(".claude-side");
+        for item in SHARED {
+            let (l, target) = (dir.join(item), h.join(".claude").join(item));
+            if item == "chrome" {
+                assert!(fs::symlink_metadata(&l).is_err());
+                continue;
+            }
+            let m = fs::symlink_metadata(&l).unwrap();
+            if target.is_dir() {
+                assert!(m.file_type().is_symlink(), "{item} should be a junction");
+                assert_eq!(fs::canonicalize(&l).unwrap(), fs::canonicalize(&target).unwrap(), "{item}");
+            } else {
+                assert!(m.is_file() && fs::read(&l).unwrap() == fs::read(&target).unwrap(), "{item} should be a copy");
+            }
+        }
+        // Writing through the junction lands in main's folder.
+        fs::write(dir.join("projects/probe.txt"), "x").unwrap();
+        assert!(h.join(".claude/projects/probe.txt").is_file());
+        fs::remove_file(h.join(".claude/projects/probe.txt")).unwrap();
+        assert!(list(h, &data).iter().any(|a| a.label == "side" && a.email.is_none()));
+        assert!(apply(&p, h, &data).is_err());
+
+        let r = preview(Request::RemoveAccount { name: "side".into() }, h, &data).unwrap();
+        apply(&r, h, &data).unwrap();
+        assert!(!dir.exists());
+        assert!(h.join(".claude/projects").is_dir() && h.join(".claude/settings.json").is_file());
+    }
+
     #[cfg(unix)]
     #[test]
     fn remove_refuses_a_used_account() {
