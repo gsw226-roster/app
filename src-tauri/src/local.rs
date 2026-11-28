@@ -449,6 +449,7 @@ pub fn collect_sessions(inp: &LocalInput, cache: &mut TranscriptCache) -> HashMa
                         pending_permissions: 0,
                         subagents: read_subagents(&proj.join(&sid), inp.now),
                         crew: t.agent,
+                        parent: None,
                     },
                 );
             }

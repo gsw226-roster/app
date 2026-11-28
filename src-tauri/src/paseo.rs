@@ -188,6 +188,14 @@ impl LsItem {
     pub fn label(&self, key: &str) -> Option<String> {
         self.labels.as_ref()?.get(key)?.as_str().map(str::to_string)
     }
+
+    /// Agent that spawned this one: Paseo's own label, else `lead=<id>` set by hand on another machine.
+    pub fn parent(&self) -> Option<String> {
+        let ok = |p: &String| {
+            p.len() <= 128 && *p != self.id && !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        };
+        self.label("paseo.parent-agent-id").filter(ok).or_else(|| self.label("lead").filter(ok))
+    }
 }
 
 /// Skips entries that do not parse instead of failing the whole list.
@@ -312,6 +320,30 @@ mod tests {
         assert_eq!(provider_base("claude-work/claude-opus-5-5"), "claude-work");
         assert!(parse_ls("not json").is_err());
         assert!(!is_claude("claudex"));
+    }
+
+    #[test]
+    fn reads_parent_from_labels() {
+        let j = r#"[
+          {"id":"c1","labels":{"paseo.parent-agent-id":"p-1","paseo.parent-server-id":"srv_x"}},
+          {"id":"c2","labels":{"lead":"p_2"}},
+          {"id":"c3","labels":{"lead":"p-3","paseo.parent-agent-id":"p-1"}},
+          {"id":"c4","labels":{"lead":"bad id!"}},
+          {"id":"c5","labels":{"paseo.parent-agent-id":"c5"}},
+          {"id":"c6"},
+          {"id":"c7","labels":{"paseo.parent-agent-id":7}},
+          {"id":"c8","labels":"odd"},
+          {"id":"c9","labels":{"lead":""}},
+          {"id":"c10","labels":{"paseo.parent-agent-id":"bad/id","lead":"p-10"}}
+        ]"#;
+        let items = parse_ls(j).unwrap();
+        assert_eq!(items.len(), 10, "an odd label shape keeps the agent");
+        let long = LsItem { labels: Some(serde_json::json!({"lead": "a".repeat(129)})), ..items[0].clone() };
+        assert_eq!(long.parent(), None);
+        let got: Vec<_> = items.iter().map(|i| i.parent()).collect();
+        let want: Vec<Option<String>> = [Some("p-1"), Some("p_2"), Some("p-1"), None, None, None, None, None, None, Some("p-10")]
+            .iter().map(|x| x.map(str::to_string)).collect();
+        assert_eq!(got, want);
     }
 
     #[test]
