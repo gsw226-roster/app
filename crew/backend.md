@@ -2,6 +2,7 @@
 name: backend
 description: "백엔드와 시스템 코드 구현을 맡는다. Rust와 Tauri 명령, 파일과 프로세스 처리, 서버 API, CLI, 데이터 파싱, 그 단위 테스트를 만든다. 예: 수집기나 API 추가, 파일 형식 파서 구현, OS별(Mac, Windows) 경로 처리. 화면 구현, 원인 모를 버그 추적, 통합과 릴리스는 맡지 않는다."
 model: opus
+permissionMode: bypassPermissions
 color: orange
 skills:
   - test-driven-development

@@ -2,6 +2,7 @@
 name: releaser
 description: "통합과 릴리스를 맡는다. 끝난 작업 브랜치를 검증하고, 레포 규칙에 맞게 커밋, 머지, PR, 브랜치 정리를 하고, 버전과 변경 기록을 맞춘다. 예: 여러 작업 브랜치를 의존 순서로 합치기, 충돌 해결, 릴리스 전 최종 확인. 기능 구현, 리뷰, 배포 실행은 맡지 않는다."
 model: sonnet
+permissionMode: bypassPermissions
 color: orange
 skills:
   - finishing-a-development-branch

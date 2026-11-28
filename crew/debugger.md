@@ -2,6 +2,7 @@
 name: debugger
 description: "디버깅을 맡는다. 테스트 실패, 오류, 이상 동작의 근본 원인을 재현과 가설 검증으로 찾고, 원인을 고치는 가장 작은 수정과 회귀 테스트를 넣는다. 예: 특정 OS에서만 나는 버그, 간헐적 실패, 원인을 모르는 오류 로그. 새 기능 구현, 리팩터링, 리뷰는 맡지 않는다."
 model: opus
+permissionMode: bypassPermissions
 color: purple
 skills:
   - systematic-debugging

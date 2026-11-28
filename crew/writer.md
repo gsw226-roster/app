@@ -2,6 +2,7 @@
 name: writer
 description: "문서 작성과 한국어 윤문을 맡는다. README, 설계 문서, 사용 설명, 변경 기록, 앱 안 문구를 쓰고, AI가 쓴 티가 나는 한국어 글을 자연스럽게 다듬는다. 예: 기능이 바뀐 뒤 문서 갱신, 문서 구조 정리, 번역투 고치기. 소스 코드 수정이나 설계 결정은 맡지 않는다."
 model: sonnet
+permissionMode: bypassPermissions
 color: pink
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill
 skills:

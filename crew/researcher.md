@@ -2,6 +2,7 @@
 name: researcher
 description: "조사를 맡는다. 라이브러리와 API 공식 문서, 버전별 차이, 다른 프로젝트 사례, 로컬 노트와 문서를 찾아 출처와 함께 요약한다. 파일은 고치지 않는다. 예: 라이브러리 비교, 플랫폼 API 동작 확인, 오류 메시지 검색, 로컬 마크다운 노트 찾기. 코드 구현이나 레포 내부 구조 탐색은 맡지 않는다."
 model: sonnet
+permissionMode: bypassPermissions
 color: cyan
 disallowedTools: Write, Edit, NotebookEdit
 skills:

@@ -2,6 +2,7 @@
 name: reviewer
 description: "코드 리뷰를 맡는다. 브랜치 diff나 PR을 읽고 정확성 버그, 보안 문제, 범위를 벗어난 변경, 과한 설계, 빠진 테스트를 찾아 보고한다. 파일은 고치지 않는다. 예: 머지 전 리뷰, 작업자 결과 검토, 거짓 통과 찾기. 직접 수정, 구현, 디버깅은 맡지 않는다."
 model: opus
+permissionMode: bypassPermissions
 color: green
 disallowedTools: Write, Edit, NotebookEdit
 skills:

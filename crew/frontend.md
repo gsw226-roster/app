@@ -2,6 +2,7 @@
 name: frontend
 description: "프런트엔드 구현을 맡는다. React와 TypeScript 화면, 컴포넌트, 상태, 이벤트 처리, 프런트 단위 테스트를 만든다. 예: 새 화면이나 컴포넌트 구현, props와 상태 구조 정리, 프런트 버그 수정 후 테스트 추가. 시각 디자인 다듬기, Rust나 서버 코드, 원인 모를 버그 추적은 맡지 않는다."
 model: opus
+permissionMode: bypassPermissions
 color: yellow
 skills:
   - frontend-design

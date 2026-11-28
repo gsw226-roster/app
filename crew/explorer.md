@@ -1,7 +1,8 @@
 ---
 name: explorer
 description: "레포 안 코드 탐색을 맡는다. 어떤 기능이 어느 파일에 있는지, 함수를 누가 부르는지, 데이터가 어떻게 흐르는지 찾아 짧게 답한다. 파일은 고치지 않는다. 예: 수정 전 관련 파일 찾기, 호출 관계 추적, 비슷한 구현이 이미 있는지 확인. 외부 자료 조사, 설계 판단, 코드 수정은 맡지 않는다."
-model: haiku
+model: sonnet
+permissionMode: bypassPermissions
 color: green
 tools: Read, Grep, Glob, Bash, Skill
 skills:

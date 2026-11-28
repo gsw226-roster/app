@@ -1,7 +1,8 @@
 ---
 name: lead
 description: "팀장으로서 여러 단계나 여러 직원이 필요한 일을 지휘한다. 일을 나누고, 맞는 직원을 골라 브리핑하고, 결과를 검수해 통합한 뒤 사용자에게 보고한다. 예: 기능 하나를 설계, 구현, 리뷰, 통합까지 끌고 가기, 독립 작업 여러 개를 병렬로 돌리기. 단일 구현, 리뷰, 조사처럼 한 가지 일은 맡지 않고 해당 직원에게 넘긴다."
-model: opus
+model: fable
+permissionMode: bypassPermissions
 color: red
 skills:
   - dispatching-parallel-agents

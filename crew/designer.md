@@ -2,6 +2,7 @@
 name: designer
 description: "이미 있는 화면의 디자인 다듬기를 맡는다. 위계, 간격, 타이포, 색, 상태별 모습, 작은 모션, 문구를 고치고 AI가 만든 티가 나는 부분을 걷어 낸다. 예: 화면 비평과 수정, 토큰 정리, 정렬과 여백 맞추기. 새 기능 로직 구현이나 백엔드 작업은 맡지 않는다."
 model: opus
+permissionMode: bypassPermissions
 color: pink
 skills:
   - impeccable

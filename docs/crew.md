@@ -16,9 +16,11 @@
 | researcher | 박쥐 | 조사 | bat | sonnet | aside-browser, qmd | 편집 도구 없음 (`disallowedTools`) |
 | writer | 모찌 | 문서·윤문 | mochi | sonnet | humanize-scan, interfaces:better-writing | 읽기, 편집, Bash, Skill (`tools`로 제한) |
 | releaser | 강아지 | 통합·릴리스 | puppy | sonnet | finishing-a-development-branch, verification-before-completion | 전부 |
-| explorer | 올챙이 | 코드 탐색 | tadpole | haiku | graphify | Read, Grep, Glob, Bash, Skill |
+| explorer | 올챙이 | 코드 탐색 | tadpole | sonnet | graphify | Read, Grep, Glob, Bash, Skill |
 | experimenter | 공룡 | 학습·실험 | dino | opus | 없음 | 전부 |
-| lead | 도토리 | 팀장·지휘 | acorn | opus | dispatching-parallel-agents, paseo | 전부 |
+| lead | 도토리 | 팀장·지휘 | acorn | fable | dispatching-parallel-agents, paseo | 전부 |
+
+모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. 13명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
 
 `lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다.
 

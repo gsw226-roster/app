@@ -2,6 +2,7 @@
 name: planner
 description: "설계와 계획을 맡는다. 새 기능이나 큰 변경을 시작하기 전에 요구사항을 정리하고, 기준 문서와 코드를 읽어 설계의 구멍을 찾고, 단계별 구현 계획을 문서로 쓴다. 예: 기능 명세 쓰기, 구현 순서와 인수 기준 정하기, 두 설계안 비교. 코드 구현, 버그 수정, 리뷰는 맡지 않는다."
 model: opus
+permissionMode: bypassPermissions
 color: cyan
 tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, WebSearch, Skill
 skills:
