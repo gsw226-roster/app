@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Avatar } from "./Avatar";
@@ -12,8 +13,7 @@ import type { CrewMember, Snapshot } from "./types";
 /** Mirrors `Layout` in src-tauri/src/notch.rs (see the contract at the top of that file). */
 export interface NotchLayout {
   expanded: boolean;
-  windowWidth: number;
-  windowHeight: number;
+  frameWidth: number;
   barHeight: number;
   notchX: number;
   notchWidth: number;
@@ -39,7 +39,7 @@ function NotchAvatar({ item: { row, lead }, size, seat }: { item: NotchItem; siz
   return <Avatar id={s.sessionId ?? s.key} status={s.status} size={size} {...seatLook(s, lead, seat.members, seat.bodies, seat.picks)} />;
 }
 
-function PanelRow({ item, seat, now }: { item: NotchItem; seat: Seat; now: number }) {
+function PanelRow({ item, seat, now, i }: { item: NotchItem; seat: Seat; now: number; i: number }) {
   const { s, host } = item.row;
   const member = findCrew(seat.members, s.crew);
   const name = member?.displayName ?? sessionTitle(s).text;
@@ -47,7 +47,7 @@ function PanelRow({ item, seat, now }: { item: NotchItem; seat: Seat; now: numbe
   const pending = s.pendingPermissions > 0 ? ` ${s.pendingPermissions}건` : "";
   const [cmd, args] = notchAction(item.row);
   return (
-    <li>
+    <li className="notch-in" style={{ "--i": i } as CSSProperties}>
       <button type="button" className="notch-row" onClick={() => invoke(cmd, args)}>
         <NotchAvatar item={item} size={28} seat={seat} />
         <span className="notch-row-body">
@@ -91,53 +91,54 @@ export function NotchView({ layout: l, snap, now, picks, panelRef }: ViewProps) 
   const slotX = (i: number) =>
     i < l.left ? l.notchX - l.stripX - (l.left - i) * l.slotWidth : l.notchX + l.notchWidth - l.stripX + (i - l.left) * l.slotWidth;
   const slot = { width: l.slotWidth, height: l.barHeight };
-  // Where the open panel reaches past the strip, the strip's corner sits on the panel and is squared off.
-  const square = (under: boolean) => (l.expanded && under ? 0 : undefined);
+  // The island is one black shape the size of the open frame, clipped down to the strip when
+  // collapsed; clip-path animates on the compositor and retargets mid-flight.
+  const cut = l.expanded
+    ? "inset(0px 0px 0px 0px round 0px 0px 22px 22px)"
+    : `inset(0px ${l.frameWidth - l.stripX - l.stripWidth}px ${l.panelHeight}px ${l.stripX}px round 0px 0px 10px 10px)`;
+  // x is in open-frame coordinates; when the window is only the strip, shift left by stripX.
+  // Written against 100vw so the shift lands in the same layout as the window resize.
+  const k = l.frameWidth > l.stripWidth ? l.stripX / (l.frameWidth - l.stripWidth) : 0;
+  const rows = panel.rows.length + (panel.more > 0 ? 1 : 0);
   return (
-    <>
-      <button
-        type="button"
-        className="notch-strip"
-        aria-label="roster 열기"
-        style={{
-          left: l.stripX,
-          width: l.stripWidth,
-          height: l.barHeight,
-          borderBottomLeftRadius: square(l.panelX <= l.stripX),
-          borderBottomRightRadius: square(l.panelX + l.panelWidth >= l.stripX + l.stripWidth),
-        }}
-        onClick={() => invoke("open_main")}
-      >
-        {strip.avatars.map((item, i) => (
-          <span key={item.row.s.key + item.row.host.id} className="notch-slot" style={{ ...slot, left: slotX(i) }}>
-            <NotchAvatar item={item} size={20} seat={seat} />
-          </span>
-        ))}
-        {strip.more > 0 && (
-          <span className="notch-more" style={{ ...slot, left: slotX(strip.avatars.length) }}>
-            +{strip.more}
-          </span>
-        )}
-      </button>
-      <div className="notch-panel" hidden={!l.expanded} style={{ top: l.barHeight, left: l.panelX, width: l.panelWidth, height: l.panelHeight }}>
-        <div ref={panelRef} className="notch-panel-inner">
-          <Tally tree={tree} />
-          <ul className="notch-rows">
-            {panel.rows.map((item) => (
-              <PanelRow key={item.row.s.key + item.row.host.id} item={item} seat={seat} now={now} />
-            ))}
-            {panel.more > 0 && (
-              <li>
-                <button type="button" className="notch-row notch-row-more" onClick={() => invoke("open_main")}>
-                  외 {panel.more}개
-                </button>
-              </li>
-            )}
-          </ul>
-          <UsageList accounts={snap.accounts} now={now} compact />
+    <div
+      className="notch"
+      data-open={l.expanded || undefined}
+      style={{ transform: `translateX(calc((100vw - ${l.frameWidth}px) * ${k}))` }}
+    >
+      <div className="notch-island" style={{ width: l.frameWidth, height: l.barHeight + l.panelHeight, clipPath: cut }}>
+        <button type="button" className="notch-strip" aria-label="roster 열기" style={{ left: l.stripX, width: l.stripWidth, height: l.barHeight }} onClick={() => invoke("open_main")}>
+          {strip.avatars.map((item, i) => (
+            <span key={item.row.s.key + item.row.host.id} className="notch-slot" style={{ ...slot, left: slotX(i) }}>
+              <NotchAvatar item={item} size={20} seat={seat} />
+            </span>
+          ))}
+          {strip.more > 0 && (
+            <span className="notch-more" style={{ ...slot, left: slotX(strip.avatars.length) }}>
+              +{strip.more}
+            </span>
+          )}
+        </button>
+        <div className="notch-panel" inert={!l.expanded} style={{ top: l.barHeight, left: l.panelX, width: l.panelWidth }}>
+          <div ref={panelRef} className="notch-panel-inner" style={{ "--n": rows + 1 } as CSSProperties}>
+            <Tally tree={tree} />
+            <ul className="notch-rows">
+              {panel.rows.map((item, i) => (
+                <PanelRow key={item.row.s.key + item.row.host.id} item={item} seat={seat} now={now} i={i + 1} />
+              ))}
+              {panel.more > 0 && (
+                <li className="notch-in" style={{ "--i": rows } as CSSProperties}>
+                  <button type="button" className="notch-row notch-row-more" onClick={() => invoke("open_main")}>
+                    외 {panel.more}개
+                  </button>
+                </li>
+              )}
+            </ul>
+            <UsageList accounts={snap.accounts} now={now} compact />
+          </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

@@ -38,8 +38,7 @@ const snap = (n: number): Snapshot => ({
 
 const layout = (expanded: boolean): NotchLayout => ({
   expanded,
-  windowWidth: 400,
-  windowHeight: expanded ? 300 : 38,
+  frameWidth: 400,
   barHeight: 38,
   notchX: 98,
   notchWidth: 209,
@@ -49,9 +48,9 @@ const layout = (expanded: boolean): NotchLayout => ({
   sidePad: 10,
   left: 3,
   right: 3,
-  panelX: 20,
-  panelWidth: 360,
-  panelHeight: expanded ? 262 : 0,
+  panelX: 0,
+  panelWidth: 400,
+  panelHeight: 262,
 });
 
 const render = (n: number, expanded: boolean) =>
@@ -65,9 +64,13 @@ describe("NotchView", () => {
     expect(html).toContain(">+4<");
   });
 
-  it("keeps the panel hidden while collapsed", () => {
-    expect(render(9, false)).toMatch(/class="notch-panel"[^>]*hidden/);
-    expect(render(9, true)).not.toMatch(/class="notch-panel"[^>]*hidden/);
+  it("keeps the panel inert and clipped to the strip while collapsed", () => {
+    const closed = render(9, false);
+    expect(closed).toMatch(/class="notch-panel" inert/);
+    expect(closed).toContain("inset(0px 0px 262px 0px");
+    const open = render(9, true);
+    expect(open).not.toMatch(/class="notch-panel" inert/);
+    expect(open).toContain("inset(0px 0px 0px 0px");
   });
 
   it("lists eight rows and an 외 N개 line", () => {
