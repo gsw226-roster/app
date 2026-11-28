@@ -155,6 +155,44 @@ export function attentionCounts(nodes: HostNode[]): { waiting: number; error: nu
   return { waiting: count("waiting"), error: count("error"), working: count("working") };
 }
 
+/** A session shown by the notch, with what the list knows about its place. */
+export interface NotchItem {
+  row: Row;
+  /** Lead of a team with members, as the list marks it. */
+  lead: boolean;
+  project: string;
+}
+
+export const NOTCH_SLOTS = 6;
+export const NOTCH_SIDE = 3;
+export const NOTCH_ROWS = 8;
+
+/** Shown sessions that are waiting, failed or working, on every computer: most urgent first, then most recent. */
+export function notchTargets(nodes: HostNode[]): NotchItem[] {
+  const items = nodes.flatMap((n) =>
+    n.projects.flatMap((p) => shownRows(p).filter((r) => rank(r.s) < 3).map((row) => ({ row, lead: row === p.lead && p.members.length > 0, project: p.label }))),
+  );
+  return items.sort((a, b) => byRowOrder(a.row, b.row));
+}
+
+/** Avatars on the strip, filled from the left; past six the last slot is "+N" (`more`). */
+export function notchStrip(items: NotchItem[]): { avatars: NotchItem[]; more: number; left: number; right: number } {
+  const avatars = items.length > NOTCH_SLOTS ? items.slice(0, NOTCH_SLOTS - 1) : items;
+  const more = items.length - avatars.length;
+  const slots = avatars.length + (more ? 1 : 0);
+  return { avatars, more, left: Math.min(NOTCH_SIDE, slots), right: Math.max(0, slots - NOTCH_SIDE) };
+}
+
+export function notchPanel(items: NotchItem[]): { rows: NotchItem[]; more: number } {
+  const rows = items.slice(0, NOTCH_ROWS);
+  return { rows, more: items.length - rows.length };
+}
+
+/** Command a panel row runs: a Paseo session opens in Paseo, anything else opens roster. */
+export function notchAction({ s, host }: Row): [string, Record<string, string>] {
+  return s.source === "paseo" && s.agentId ? ["open_agent", { hostId: host.id, agentId: s.agentId }] : ["open_main", {}];
+}
+
 /** A quiet team stays in the spotlight this long after its last activity. */
 export const SPOTLIGHT_MS = 60 * 60 * 1000;
 export const SPOTLIGHT_MAX = 8;

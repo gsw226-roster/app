@@ -32,7 +32,7 @@ import type { Account, CrewMember, Snapshot, Subagent, UsageWindow } from "./typ
 
 const POLL_MS = 2000;
 
-function useSnapshot(): Snapshot | null {
+export function useSnapshot(): Snapshot | null {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   useEffect(() => {
     let alive = true;
@@ -50,7 +50,7 @@ function useSnapshot(): Snapshot | null {
   return snap;
 }
 
-function useNow(): number {
+export function useNow(): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -99,7 +99,7 @@ function UsageRow({ a, now }: { a: Account; now: number }) {
   );
 }
 
-function UsageList({ accounts, now, compact }: { accounts: Account[]; now: number; compact?: boolean }) {
+export function UsageList({ accounts, now, compact }: { accounts: Account[]; now: number; compact?: boolean }) {
   if (accounts.length === 0) return null;
   return (
     <ul className={`usages ${compact ? "is-compact" : ""}`}>
@@ -107,6 +107,29 @@ function UsageList({ accounts, now, compact }: { accounts: Account[]; now: numbe
         <UsageRow key={a.label} a={a} now={now} />
       ))}
     </ul>
+  );
+}
+
+/** "대기 1 · 오류 1 · 작업 중 3", leaving out zeros; nothing when all are zero. */
+export function Tally({ tree }: { tree: HostNode[] }) {
+  const counts = attentionCounts(tree);
+  const tally = (
+    [
+      ["tally-waiting", `대기 ${counts.waiting}`, counts.waiting],
+      ["tally-error", `오류 ${counts.error}`, counts.error],
+      ["tally-working", `작업 중 ${counts.working}`, counts.working],
+    ] as const
+  ).filter((x) => x[2] > 0);
+  if (tally.length === 0) return null;
+  return (
+    <p className="tally">
+      {tally.map(([cls, text], i) => (
+        <span key={cls}>
+          {i > 0 && <span aria-hidden="true"> · </span>}
+          <span className={cls}>{text}</span>
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -316,7 +339,7 @@ export function ProjectSessions({ project: f, fold, onToggleLead, onToggleSubs, 
   );
 }
 
-function storedLeadBodies(): Record<string, string> {
+export function storedLeadBodies(): Record<string, string> {
   try {
     return readLeadBodies(localStorage.getItem(LEAD_BODY_STORE));
   } catch {
@@ -384,30 +407,13 @@ export default function App() {
   const { fold, toggleLead, toggleSubs, setAll } = useFold(snap);
   const foldable = tree.some((n) => n.projects.some((p) => p.members.length || [p.lead, ...p.members].some((r) => r.s.subagents.length)));
 
-  const counts = attentionCounts(tree);
-  const tally = (
-    [
-      ["tally-waiting", `대기 ${counts.waiting}`, counts.waiting],
-      ["tally-error", `오류 ${counts.error}`, counts.error],
-      ["tally-working", `작업 중 ${counts.working}`, counts.working],
-    ] as const
-  ).filter((x) => x[2] > 0);
   const localHome = homeDir(snap?.accounts ?? []);
 
   return (
     <div className="app">
       <header className="top">
         <h1 className="brand">roster</h1>
-        {tally.length > 0 && (
-          <p className="tally">
-            {tally.map(([cls, text], i) => (
-              <span key={cls}>
-                {i > 0 && <span aria-hidden="true"> · </span>}
-                <span className={cls}>{text}</span>
-              </span>
-            ))}
-          </p>
-        )}
+        <Tally tree={tree} />
         <label className="toggle">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           보관 포함
