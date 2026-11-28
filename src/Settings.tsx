@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { AppConfig, NotifyConfig, SwapStatus } from "./types";
+import type { AppConfig, AutostartStatus, NotifyConfig, SwapStatus } from "./types";
 
 const KINDS: { key: keyof Omit<NotifyConfig, "limitPercent">; label: string }[] = [
   { key: "waiting", label: "입력이나 승인을 기다릴 때" },
@@ -9,17 +9,56 @@ const KINDS: { key: keyof Omit<NotifyConfig, "limitPercent">; label: string }[] 
   { key: "limit", label: "플랜 한도에 가까워질 때" },
 ];
 
+/** Login start toggle. Shows where the entry goes and what it runs before it is turned on. */
+export function AutostartView({ status, onToggle }: { status: AutostartStatus | null; onToggle: (enabled: boolean) => void }) {
+  return (
+    <fieldset>
+      <legend>로그인 시 자동 실행</legend>
+      {!status ? (
+        <p className="swap-state">확인 중</p>
+      ) : !status.supported ? (
+        <p className="hint">이 OS에서는 지원하지 않습니다.</p>
+      ) : (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={status.enabled} onChange={(e) => onToggle(e.target.checked)} />
+            로그인하면 roster를 창 없이 트레이에서 시작
+          </label>
+          <p className="hint">
+            {status.enabled ? "쓰여 있는 곳" : "켜면 쓰는 곳"}: <span className="mono">{status.location}</span>
+          </p>
+          <p className="hint">
+            실행할 명령: <span className="mono">{status.command}</span>
+          </p>
+          <p className="hint">끄면 이 항목만 지웁니다. 창을 닫아도 roster는 트레이에 남고, 트레이 메뉴의 종료로 끕니다.</p>
+          {status.stale && <p className="hint">쓰여 있는 항목이 지금 실행 파일과 다릅니다. 껐다 켜면 지금 위치로 바뀝니다.</p>}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 export function Settings({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [cfg, setCfg] = useState<AppConfig | null>(null);
   const [swap, setSwap] = useState<SwapStatus | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [auto, setAuto] = useState<AutostartStatus | null>(null);
 
   useEffect(() => {
     ref.current?.showModal();
     invoke<AppConfig>("get_config").then(setCfg);
     invoke<SwapStatus>("statusline_status").then(setSwap);
+    invoke<AutostartStatus>("autostart_status").then(setAuto);
   }, []);
+
+  const toggleAuto = (enabled: boolean) =>
+    invoke<AutostartStatus>("autostart_set", { enabled })
+      .then((st) => {
+        setAuto(st);
+        setMsg(enabled ? "로그인 시 자동 실행을 켰습니다." : "로그인 시 자동 실행을 껐습니다.");
+      })
+      .catch((e) => setMsg(String(e)));
 
   const save = (next: AppConfig) => {
     setCfg(next);
@@ -83,6 +122,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
           )}
         </>
       )}
+      <AutostartView status={auto} onToggle={toggleAuto} />
       <fieldset>
         <legend>상태줄</legend>
         <p className="hint">

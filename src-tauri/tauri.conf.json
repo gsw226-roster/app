@@ -12,7 +12,9 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "roster",
+        "visible": false,
         "width": 960,
         "height": 720,
         "minWidth": 560,

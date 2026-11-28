@@ -114,6 +114,15 @@ export interface SwapStatus {
   state: SwapState | null;
 }
 
+// Mirrors src-tauri/src/autostart.rs.
+export interface AutostartStatus {
+  supported: boolean;
+  enabled: boolean;
+  location: string;
+  command: string;
+  stale: boolean;
+}
+
 // Mirrors src-tauri/src/accounts.rs.
 export interface AccountInfo {
   label: string;

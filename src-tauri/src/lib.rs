@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod autostart;
 pub mod collect;
 pub mod config;
 pub mod local;
@@ -13,7 +14,9 @@ use model::{Host, Snapshot};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
-use tauri::{AppHandle, State};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 struct Shared {
@@ -128,6 +131,51 @@ fn account_launch(label: String) -> Result<(), String> {
     accounts::launch(&label, &config::home())
 }
 
+#[tauri::command]
+fn autostart_status() -> autostart::Status {
+    autostart::status()
+}
+
+#[tauri::command]
+fn autostart_set(enabled: bool) -> Result<autostart::Status, String> {
+    autostart::set(enabled)
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// Tray (menu bar on macOS) icon: the only way to quit, since closing the window only hides it.
+fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let mut tray = TrayIconBuilder::with_id("main")
+        .tooltip("roster")
+        .menu(&menu)
+        // Windows opens the window on left click; macOS menu bar items show their menu.
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
+        .on_menu_event(|app, e| match e.id.as_ref() {
+            "open" => show_main(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                show_main(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
 /// Error text of a host that has not been polled yet.
 pub const PLACEHOLDER: &str = "확인 중";
 
@@ -207,12 +255,26 @@ pub fn run() {
         ..Default::default()
     }));
     let shared = Shared { cfg: cfg.clone(), snapshot: snapshot.clone() };
-    tauri::Builder::default()
+    // Login start passes `--hidden`: stay in the tray. The window is created hidden (see
+    // tauri.conf.json) and shown here otherwise, so it never flashes.
+    let hidden = std::env::args().any(|a| a == autostart::HIDDEN_ARG);
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .manage(shared)
         .setup(move |app| {
+            build_tray(app)?;
+            if !hidden {
+                show_main(app.handle());
+            }
             start_collectors(app.handle().clone(), cfg.clone(), snapshot.clone());
             Ok(())
+        })
+        .on_window_event(|w, e| {
+            // Closing hides; the app keeps collecting and syncing in the background.
+            if let WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = w.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
@@ -226,8 +288,17 @@ pub fn run() {
             accounts_list,
             accounts_preview,
             accounts_apply,
-            account_launch
+            account_launch,
+            autostart_status,
+            autostart_set
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+    app.run(|_app, _e: RunEvent| {
+        // Dock icon click with the window hidden.
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen { .. } = _e {
+            show_main(_app);
+        }
+    });
 }
