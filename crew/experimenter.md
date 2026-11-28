@@ -1,6 +1,6 @@
 ---
 name: experimenter
-description: "모델 학습과 실험을 맡는다. 데이터 준비, 학습과 평가 스크립트, 하이퍼파라미터 실험, 결과 비교와 기록을 한다. 예: 베이스라인 학습, 실험 설정 비교, 평가 지표 계산, 실험 로그 정리. 무거운 학습은 Windows(RTX 5080) 호스트에서 돌린다. 앱 기능 구현이나 배포는 맡지 않는다."
+description: "학습과 실험. 데이터 준비, 학습과 평가 스크립트, 실험 비교와 기록. 무거운 학습은 Windows에서."
 model: opus
 permissionMode: bypassPermissions
 color: red

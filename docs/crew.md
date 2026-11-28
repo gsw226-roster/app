@@ -24,18 +24,20 @@
 
 `lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다. 팀장의 몸은 고정하지 않는다. 팀장 자리의 세션과 `lead`로 돈 세션은 세션 id로 24종 가운데 하나를 골라 팀장끼리 서로 달라 보인다(표의 `acorn`은 직원 화면에 쓰는 그림이다). 다른 직원의 몸은 표대로 고정이다.
 
-`skills`는 시작할 때 전문을 컨텍스트에 넣는 목록이다. 여기 없는 스킬도 Skill 도구로 그때그때 불러 쓸 수 있다(도구를 `tools`로 제한한 직원은 `Skill`을 넣어 두었다). 그래서 직원마다 늘 필요한 것 1~3개만 넣었다.
+표의 스킬은 `useSkills`에 적는다. Claude Code의 `skills`는 직원을 띄울 때마다 스킬 전문을 컨텍스트에 넣는다(직원 하나에 1만~5만 자). 그래서 쓰지 않고, 본문의 "쓰는 스킬" 절에 따라 필요한 단계에서 Skill 도구로 부르게 한다(도구를 `tools`로 제한한 직원은 `Skill`을 넣어 두었다). `useSkills`는 roster만 읽는다.
+
+`description`은 모든 세션의 컨텍스트에 13개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
 
 ## 파일 형식
 
 ```markdown
 ---
 name: reviewer
-description: "언제 이 직원에게 맡기는지. 맡는 일의 예와 맡지 않는 일."
+description: "맡는 일 한 줄과 맡지 않는 일. 80자 안."
 model: opus
 color: green
 disallowedTools: Write, Edit, NotebookEdit
-skills:
+useSkills:
   - code-review-skill
   - ponytail:ponytail-review
 displayName: 코알라
@@ -48,9 +50,9 @@ avatar: koala
 
 - 첫 줄은 `---`. frontmatter에는 문자열과 문자열 목록만 쓴다. 중첩 객체, 여러 줄 문자열은 쓰지 않는다(roster가 표준 라이브러리만으로 읽는다).
 - 값에 `:`나 `#`이 있으면 큰따옴표로 감싼다. `description`은 늘 큰따옴표로 감싸고, 안에 큰따옴표를 쓰지 않는다.
-- 목록은 `skills:` 다음 줄부터 `  - 이름`.
-- Claude Code가 읽는 항목: `name`(파일 이름과 같은 영문 id), `description`, `model`, `color`, `tools` 또는 `disallowedTools`(쉼표로 구분한 문자열), `skills`.
-- roster가 읽는 항목: `displayName`(한글 이름), `role`(화면에 그대로 보이는 직무), `avatar`(`src/avatars.ts`의 몸 키, 직원끼리 겹치지 않게).
+- 목록은 `useSkills:` 다음 줄부터 `  - 이름`. `skills:`는 쓰지 않는다(테스트가 막는다).
+- Claude Code가 읽는 항목: `name`(파일 이름과 같은 영문 id), `description`, `model`, `color`, `tools` 또는 `disallowedTools`(쉼표로 구분한 문자열), `permissionMode`.
+- roster가 읽는 항목: `displayName`(한글 이름), `role`(화면에 그대로 보이는 직무), `useSkills`(직원 화면에 보이는 스킬), `avatar`(`src/avatars.ts`의 몸 키, 직원끼리 겹치지 않게).
 - `color`는 Claude Code가 8가지만 받아서 13명 중 몇은 같은 색을 쓴다.
 
 ## 직원을 추가하거나 고치기

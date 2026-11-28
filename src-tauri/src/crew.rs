@@ -129,7 +129,7 @@ pub fn parse(stem: &str, text: &str) -> Option<Def> {
         avatar: s("avatar")?,
         description: s("description")?,
         model: s("model"),
-        skills: l("skills"),
+        skills: l("useSkills"),
         tools: l("tools"),
         text: text.to_string(),
         id,
@@ -393,7 +393,7 @@ mod tests {
     use super::*;
     use crate::local::tests::TempDir;
 
-    const A: &str = "---\nname: fake-a\ndescription: \"가짜 \\\"설명\\\": 콜론 포함\"\ndisplayName: 가\nrole: 가짜 직무\navatar: star\nmodel: opus\nskills:\n  - skill-one\n  - \"skill-two\"\ntools: Read, Grep, Glob\ncolor: purple\nunknownKey: whatever\n---\n가짜 본문.\n";
+    const A: &str = "---\nname: fake-a\ndescription: \"가짜 \\\"설명\\\": 콜론 포함\"\ndisplayName: 가\nrole: 가짜 직무\navatar: star\nmodel: opus\nuseSkills:\n  - skill-one\n  - \"skill-two\"\ntools: Read, Grep, Glob\ncolor: purple\nunknownKey: whatever\n---\n가짜 본문.\n";
     const B: &str = "---\r\nname: fake-b\r\ndescription: 'b 설명'\r\ndisplayName: 나\r\nrole: 다른 직무\r\navatar: bear\r\ntools: [Read, Bash]\r\n---\r\n";
 
     fn two() -> Vec<Def> {
@@ -430,6 +430,12 @@ mod tests {
     fn embedded_definitions_all_parse() {
         // Every file in crew/ must parse; a broken one would silently drop a member.
         assert_eq!(defs().len(), embedded::FILES.len());
+        for d in defs() {
+            // Claude Code loads every listed skill in full at each spawn, so crew files name them
+            // under `useSkills` (only roster reads it) and the member calls them when needed.
+            assert!(!d.text.contains("\nskills:"), "{} preloads skills", d.id);
+            assert!(d.description.chars().count() <= 80, "{} description goes into every session", d.id);
+        }
     }
 
     fn write(p: &Path, s: &str) {
