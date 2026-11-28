@@ -14,6 +14,12 @@
   --st-quiet: #9aa1ad;
   --focus: #3b82f6;
   --avatar-ink: color-mix(in srgb, var(--ink) 58%, var(--paper));
+  /* Status colors for text; the --st-* colors are for marks and too light for text on paper. */
+  --tx-working: #1d7a45;
+  --tx-waiting: #8a5a00;
+  --tx-error: #b3321f;
+  --hover: #eceef2;
+  --waiting-bg: #fbf2dc;
 
   --s1: 4px;
   --s2: 8px;
@@ -22,6 +28,16 @@
   --s5: 24px;
   --r1: 6px;
   --r2: 10px;
+
+  /* Type steps: computer > folder and session > status and task line > meta. */
+  --t-host: 15px;
+  --t-body: 13px;
+  --t-small: 12px;
+  --t-meta: 11px;
+
+  /* Fixed widths so the meta and action columns line up across folders and hosts. */
+  --meta-w: 76px;
+  --act-w: 104px;
 
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -48,6 +64,11 @@
     --st-error: #f06a55;
     --st-quiet: #6c7381;
     --avatar-ink: color-mix(in srgb, var(--ink) 50%, var(--paper));
+    --tx-working: #4cc27c;
+    --tx-waiting: #e7b33a;
+    --tx-error: #f06a55;
+    --hover: #1c1f24;
+    --waiting-bg: #2a2416;
   }
 }
 
@@ -86,7 +107,7 @@ button:disabled {
 
 .mono {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--t-small);
 }
 
 .dim {
@@ -111,10 +132,31 @@ button:disabled {
 }
 
 .brand {
-  margin: 0 auto 0 0;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
+  margin: 0;
+  font-size: var(--t-host);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.tally {
+  margin: 0;
+  font-size: var(--t-small);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tally-waiting {
+  color: var(--tx-waiting);
+  font-weight: 700;
+}
+
+.tally-error {
+  color: var(--tx-error);
+  font-weight: 600;
+}
+
+.tally-working {
+  color: var(--tx-working);
 }
 
 .toggle,
@@ -125,69 +167,75 @@ button:disabled {
   cursor: pointer;
 }
 
-/* Accounts */
-.accounts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--s3);
-  padding: var(--s4) var(--s5) 0;
+.top .toggle {
+  margin-left: auto;
+  white-space: nowrap;
 }
 
-.account {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  padding: var(--s3) var(--s4);
+/* Plan usage: one line per account */
+.usages {
+  list-style: none;
+  margin: 0;
+  padding: var(--s2) var(--s5);
+  border-bottom: 1px solid var(--line);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-content: start;
-  gap: var(--s2) var(--s4);
+  grid-template-columns: 56px auto auto auto;
+  justify-content: start;
+  column-gap: var(--s5);
 }
 
-.account-head {
+/* Subgrid keeps both accounts' meters in the same columns. */
+.usage {
   grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 24px;
+  font-size: var(--t-small);
+}
+
+.meter {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+  white-space: nowrap;
 }
 
-.account-age {
+.meter-name,
+.meter-reset,
+.usage-age,
+.usage-none {
   color: var(--muted);
-  font-size: 12px;
-}
-
-.meter-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.meter-name {
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .meter-value {
-  font-family: var(--mono);
-  font-size: 13px;
+  min-width: 4ch;
+  text-align: right;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .meter-value.is-empty {
+  font-weight: 400;
   color: var(--muted);
-  font-family: var(--sans);
-  font-size: 12px;
+}
+
+.meter-value.is-high {
+  color: var(--tx-waiting);
 }
 
 .meter-track {
+  flex: none;
+  width: 56px;
   height: 4px;
-  margin: var(--s1) 0;
   border-radius: 2px;
   background: var(--line);
   overflow: hidden;
 }
 
 .meter-fill {
+  display: block;
   height: 100%;
   background: var(--muted);
 }
@@ -196,20 +244,41 @@ button:disabled {
   background: var(--st-waiting);
 }
 
-.meter-foot {
-  color: var(--muted);
-  font-size: 11px;
+.meter-reset {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
-/* Account colors */
-.chip {
-  display: inline-block;
-  padding: 0 var(--s2);
-  border-radius: 999px;
-  border: 1px solid currentColor;
-  font-size: 11px;
+.usage-age {
+  white-space: nowrap;
+}
+
+.usage-none {
+  grid-column: 2 / -1;
+}
+
+/* Another host's usage from its sync file, under its heading. */
+.usages.is-compact {
+  padding: 0 0 var(--s2) calc(8px + var(--s2));
+  border: 0;
+}
+
+.usages.is-compact .usage {
+  min-height: 20px;
+  font-size: var(--t-meta);
+}
+
+.usages.is-compact .meter-track {
+  width: 40px;
+}
+
+/* Account label */
+.acct {
+  flex: none;
+  font-size: var(--t-meta);
   font-weight: 600;
-  line-height: 18px;
+  white-space: nowrap;
 }
 
 .acc-main {
@@ -224,30 +293,39 @@ button:disabled {
 .acc-unknown {
   color: var(--muted);
 }
-.chip.acc-unknown {
-  border-style: dashed;
-  font-weight: 500;
+.acct.acc-unknown {
+  font-weight: 400;
+}
+/* The account colors are tuned for rings; mixed toward ink they read as text (4.5:1 on paper). */
+.acct.acc-work {
+  color: color-mix(in oklab, var(--acc-work) 75%, var(--ink));
+}
+.acct.acc-other {
+  color: color-mix(in oklab, var(--acc-other) 80%, var(--ink));
 }
 
 /* Tree */
 .tree {
-  padding: var(--s3) var(--s5) var(--s5);
+  padding: 0 var(--s5) var(--s5);
 }
 
 .host {
-  margin-top: var(--s4);
+  margin-top: var(--s5);
 }
 
 .host-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--s2);
   margin: 0 0 var(--s2);
-  font-size: 14px;
-  font-weight: 650;
+  font-size: var(--t-host);
+  font-weight: 700;
+  min-width: 0;
 }
 
 .conn {
+  flex: none;
+  align-self: center;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -257,44 +335,62 @@ button:disabled {
 }
 .conn.is-off {
   background: transparent;
-  border: 1.5px solid var(--st-quiet);
+  border: 1.5px solid var(--muted);
+}
+
+.host-name {
+  flex: none;
+}
+
+.host-count,
+.host-hint,
+.host-error {
+  font-size: var(--t-small);
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .host-count,
 .host-hint {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
 }
 
 .host-error {
-  color: var(--st-error);
-  font-size: 12px;
-  font-weight: 400;
+  color: var(--tx-error);
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   min-width: 0;
 }
 
 .folder {
-  margin: 0 0 var(--s3) var(--s3);
-  border-left: 1px solid var(--line);
-  padding-left: var(--s4);
+  margin-bottom: var(--s3);
 }
 
 .folder-head {
   display: flex;
   align-items: baseline;
   gap: var(--s2);
-  margin: var(--s3) 0 var(--s1);
-  font-size: 13px;
-  font-weight: 600;
+  margin: var(--s3) 0 0;
+  padding: 0 var(--s3) var(--s1);
+  font-size: var(--t-body);
+  font-weight: 650;
   min-width: 0;
 }
 
+.folder-name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* rtl clips the start of a long path, so the folders next to the name stay visible. */
 .folder-path {
+  direction: rtl;
+  text-align: left;
   color: var(--muted);
+  font-size: var(--t-small);
   font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -303,82 +399,150 @@ button:disabled {
 }
 
 .sessions,
-.subs {
+.sub-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.session {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  margin-bottom: var(--s2);
-  padding: var(--s3);
-}
-
-.session.is-archived {
-  opacity: 0.7;
-}
-
-.session-main {
+/* Session row: avatar | name and status | model and time | action */
+.srow {
+  --row-bg: var(--paper);
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  grid-template-columns: 32px minmax(0, 1fr) var(--meta-w) var(--act-w);
   align-items: center;
-  gap: var(--s3);
+  column-gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  background: var(--row-bg);
+  border-top: 1px solid var(--line);
 }
 
-.session-line {
+.srow:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.srow:hover,
+.srow:focus-within {
+  --row-bg: var(--hover);
+}
+
+.srow.is-waiting {
+  --row-bg: var(--waiting-bg);
+  box-shadow: inset 3px 0 0 var(--st-waiting);
+}
+
+.srow.is-error {
+  box-shadow: inset 3px 0 0 var(--st-error);
+}
+
+.srow-body {
+  min-width: 0;
+}
+
+.srow-line {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--s2);
   min-width: 0;
 }
 
-.session-title {
-  font-weight: 600;
+.srow-title {
+  font-size: var(--t-body);
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
 
-.session-task {
+.srow.is-archived .srow-title {
+  color: var(--muted);
+}
+
+.srow-sub {
+  margin-top: 1px;
+  font-size: var(--t-small);
+}
+
+.srow-task {
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
-.session-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.session-note {
-  margin-top: var(--s2);
-  padding-left: calc(32px + var(--s3));
-  font-size: 12px;
+.srow-id {
+  font-family: var(--mono);
+  font-size: var(--t-meta);
   color: var(--muted);
 }
 
+.srow-tag {
+  color: var(--muted);
+  font-size: var(--t-meta);
+  white-space: nowrap;
+}
+
+.srow-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--t-meta);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.srow-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.srow-note,
+.subs {
+  grid-column: 2 / -1;
+}
+
+.srow-note {
+  margin-top: var(--s1);
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+/* Quiet until the row is pointed at or focused; always reachable by keyboard. */
+.act {
+  border: 0;
+  background: none;
+  padding: var(--s1) var(--s2);
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.srow:hover .act,
+.srow:focus-within .act,
+.srow.is-waiting .act {
+  color: var(--ink);
+}
+
+.act:hover:not(:disabled) {
+  background: var(--line);
+}
+
 .status {
-  font-size: 12px;
   white-space: nowrap;
 }
 .status-working {
-  color: var(--st-working);
+  color: var(--tx-working);
 }
 .status-waiting {
-  color: var(--st-waiting);
-  font-weight: 600;
+  color: var(--tx-waiting);
+  font-weight: 700;
 }
 .status-error {
-  color: var(--st-error);
+  color: var(--tx-error);
+  font-weight: 600;
 }
 .status-done,
 .status-idle,
@@ -386,54 +550,77 @@ button:disabled {
   color: var(--muted);
 }
 
-.tag {
-  font-size: 11px;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
-  padding: 0 var(--s1);
-  white-space: nowrap;
+/* Subagents */
+.subs {
+  margin-top: var(--s1);
 }
 
-.subs {
-  margin: var(--s2) 0 0 calc(16px + var(--s3));
-  padding-left: var(--s4);
-  border-left: 1px solid var(--line);
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.disclosure::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease-out;
+}
+
+.disclosure[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+
+.disclosure:hover:not(:disabled) {
+  color: var(--ink);
 }
 
 .sub {
   display: grid;
-  grid-template-columns: 18px auto minmax(0, 1fr) auto auto;
+  grid-template-columns: 18px auto minmax(0, 1fr) auto var(--meta-w);
   align-items: center;
-  gap: var(--s2);
-  padding: 3px 0;
-  font-size: 12px;
+  column-gap: var(--s2);
+  /* Ends at the session's meta column so the models line up. */
+  margin-right: calc(var(--act-w) + var(--s3));
+  padding: 2px 0;
+  font-size: var(--t-small);
 }
 
 .sub-kind {
-  font-weight: 600;
+  font-weight: 500;
 }
 
-.sub-desc {
+.sub-desc,
+.sub-model {
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.link {
-  border: 0;
-  background: none;
-  padding: var(--s1) 0;
-  color: var(--muted);
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.sub-model {
+  text-align: right;
+  font-size: var(--t-meta);
 }
 
 .empty {
   color: var(--muted);
-  margin: var(--s2) 0 var(--s2) var(--s3);
+  margin: var(--s2) 0 var(--s2) calc(8px + var(--s2));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure::before {
+    transition: none;
+  }
 }
 
 /* Avatar: the shape comes from the session id, the ring is the account, the badge is the status. */
@@ -571,7 +758,7 @@ button:disabled {
 
 .settings h2 {
   margin: 0 0 var(--s3);
-  font-size: 15px;
+  font-size: var(--t-host);
 }
 
 fieldset {
@@ -622,7 +809,7 @@ input[type="number"] {
 .hint {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--t-small);
   overflow-wrap: anywhere;
 }
 
@@ -644,23 +831,47 @@ input[type="number"] {
 
 @media (max-width: 640px) {
   .top,
-  .accounts,
+  .usages,
   .tree {
     padding-left: var(--s3);
     padding-right: var(--s3);
   }
-  .session-main {
+  .usages.is-compact {
+    padding-right: 0;
+  }
+  .usages {
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--s3);
+  }
+  .usage-age {
+    grid-column: 2 / -1;
+  }
+  .meter-track {
+    width: 32px;
+  }
+  /* Model and time move under the status line instead of taking a column. */
+  .srow {
     grid-template-columns: 32px minmax(0, 1fr) auto;
   }
-  .session-meta {
+  .srow-meta {
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: row;
+    gap: var(--s2);
+  }
+  .srow-action {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+  }
+  .sub {
+    grid-template-columns: 18px auto minmax(0, 1fr) auto;
+  }
+  .sub {
+    margin-right: 0;
+  }
+  .sub-model {
     display: none;
   }
-}
-
-/* Another host's plan usage from its sync file, inside the tree's own padding. */
-.accounts.host-accounts {
-  padding: 0;
-  margin-bottom: var(--s3);
 }
 
 /* Accounts dialog */

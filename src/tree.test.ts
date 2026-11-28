@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { agoLabel, buildTree, folderLabel, hostCountLabel, isVisible, percentLabel, resetLabel, resumeCommand, statusText, syncLabel } from "./tree";
-import type { Host, Session } from "./types";
+import {
+  agoLabel,
+  attentionCounts,
+  buildTree,
+  folderLabel,
+  homeDir,
+  hostCountLabel,
+  isVisible,
+  liveSubagents,
+  parentLabel,
+  percentLabel,
+  resetLabel,
+  resumeCommand,
+  sessionTitle,
+  shortModel,
+  statusText,
+  subagentSummary,
+  syncLabel,
+} from "./tree";
+import type { Host, Session, Status, Subagent } from "./types";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -120,5 +138,88 @@ describe("synced hosts", () => {
     expect(hostCountLabel(buildTree([host([], off)], false, NOW)[0])).toBe("연결 안 됨");
     expect(hostCountLabel(buildTree([host([], { ...off, error: "확인 중" })], false, NOW)[0])).toBe("확인 중");
     expect(hostCountLabel(buildTree([host([s({})])], false, NOW)[0])).toBe("1개 표시 · Paseo 1개");
+  });
+});
+
+describe("attention", () => {
+  it("orders waiting, error, working, then the rest by recent activity", () => {
+    const list = [
+      s({ key: "done-new", updatedAt: NOW }),
+      s({ key: "working", status: "working", updatedAt: NOW - 2 * HOUR }),
+      s({ key: "error", status: "error" }),
+      s({ key: "waiting", status: "waiting", updatedAt: NOW - 3 * HOUR }),
+      s({ key: "idle-old", status: "idle", updatedAt: NOW - 2 * HOUR }),
+    ];
+    const [node] = buildTree([host(list)], false, NOW);
+    expect(node.folders[0].sessions.map((x) => x.key)).toEqual(["waiting", "error", "working", "done-new", "idle-old"]);
+  });
+
+  it("puts the folder with a waiting session first", () => {
+    const [node] = buildTree([host([s({ key: "a", status: "working", cwd: "/f/a" }), s({ key: "b", status: "waiting", cwd: "/f/b", updatedAt: NOW - 5 * HOUR })])], false, NOW);
+    expect(node.folders.map((f) => f.label)).toEqual(["b", "a"]);
+  });
+
+  it("counts shown waiting, failed and working sessions across hosts", () => {
+    const nodes = buildTree(
+      [
+        host([s({ status: "waiting" }), s({ status: "working" }), s({ status: "error" }), s({ status: "waiting", archived: true })]),
+        host([s({ status: "working" }), s({ status: "done" })], { id: "windows" }),
+      ],
+      false,
+      NOW,
+    );
+    expect(attentionCounts(nodes)).toEqual({ waiting: 1, error: 1, working: 2 });
+    expect(attentionCounts([])).toEqual({ waiting: 0, error: 0, working: 0 });
+  });
+});
+
+describe("display names", () => {
+  it("shortens model ids and keeps unknown forms", () => {
+    expect(shortModel("claude-opus-5-5")).toBe("opus 5.5");
+    expect(shortModel("claude-fable-5-2")).toBe("fable 5.2");
+    expect(shortModel("claude-sonnet-5-5")).toBe("sonnet 5.5");
+    expect(shortModel("claude-opus-4-1-20250805")).toBe("opus 4.1");
+    expect(shortModel("claude-sonnet-4-20250514")).toBe("sonnet 4");
+    expect(shortModel("opus")).toBe("opus");
+    expect(shortModel("haiku")).toBe("haiku");
+    expect(shortModel("gpt-x")).toBe("gpt-x");
+  });
+
+  it("finds the home folder from account folders", () => {
+    expect(homeDir([{ configDir: "/Users/u/.claude" }])).toBe("/Users/u");
+    expect(homeDir([{ configDir: "C:\\Users\\U\\.claude-work" }])).toBe("C:\\Users\\U");
+    expect(homeDir([{ configDir: "/somewhere/else" }])).toBeNull();
+    expect(homeDir([])).toBeNull();
+  });
+
+  it("labels the parent folder with ~ for home", () => {
+    expect(parentLabel("/Users/u/Documents/GitHub/roster", "/Users/u")).toBe("~/Documents/GitHub");
+    expect(parentLabel("/Users/u/scratch", "/Users/u")).toBe("~");
+    expect(parentLabel("/Users/uu/x/y", "/Users/u")).toBe("/Users/uu/x");
+    expect(parentLabel("C:\\Users\\U\\Documents\\GitHub\\ai_project\\", "C:\\Users\\U")).toBe("~\\Documents\\GitHub");
+    expect(parentLabel("c:\\users\\u\\proj", "C:\\Users\\U")).toBe("~");
+    expect(parentLabel("/opt/proj", null)).toBe("/opt");
+    expect(parentLabel("/proj", "/Users/u")).toBeNull();
+  });
+
+  it("titles a session by name, then task, then kind", () => {
+    expect(sessionTitle(s({ name: "결제", task: "테스트" }))).toEqual({ text: "결제", named: true });
+    expect(sessionTitle(s({ source: "local", task: "테스트" }))).toEqual({ text: "테스트", named: false });
+    expect(sessionTitle(s({ source: "local" }))).toEqual({ text: "터미널 세션", named: false });
+    expect(sessionTitle(s({}))).toEqual({ text: "이름 없는 세션", named: false });
+  });
+});
+
+describe("subagents", () => {
+  const sub = (status: Status, id: string = status): Subagent => ({ id, kind: null, description: null, model: null, status, updatedAt: null });
+
+  it("summarizes the folded list", () => {
+    const subs = [sub("working"), ...Array.from({ length: 10 }, (_, i) => sub("done", `d${i}`))];
+    expect(subagentSummary(subs)).toBe("서브에이전트 11개 · 작업 중 1개");
+    expect(subagentSummary([sub("done"), sub("error"), sub("waiting")])).toBe("서브에이전트 3개 · 입력/승인 대기 1개 · 오류 1개");
+  });
+
+  it("keeps working, waiting and failed subagents visible while folded", () => {
+    expect(liveSubagents([sub("done"), sub("working"), sub("idle"), sub("error")]).map((x) => x.id)).toEqual(["working", "error"]);
   });
 });
