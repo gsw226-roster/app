@@ -13,17 +13,16 @@
   --st-error: #d1432f;
   --st-quiet: #9aa1ad;
   --focus: #3b82f6;
-  /* Bot bodies: soft hues kept clear of the green, yellow and red status colors. */
-  --bot-1: #f6d3bd; /* apricot */
-  --bot-2: #f5cdd8; /* pink */
-  --bot-3: #dfd2f3; /* lilac */
-  --bot-4: #c8e2f4; /* sky */
-  --bot-5: #ccd4e2; /* slate */
-  --bot-6: #efe7d6; /* cream */
-  --bot-7: #cdd3f6; /* periwinkle */
-  --bot-8: #e8cde4; /* mauve */
-  --bot-face: #2b2733;
-  --bot-blush: rgb(236 120 150 / 0.4);
+  /* Bot faces: soft, clear hues kept clear of the green, yellow and red status colors. */
+  --bot-1: #fad7c0; /* apricot */
+  --bot-2: #f9d0dc; /* pink */
+  --bot-3: #e3d6f8; /* lilac */
+  --bot-4: #c9e6f8; /* sky */
+  --bot-5: #d2dbe8; /* slate */
+  --bot-6: #f4ecd9; /* cream */
+  --bot-7: #d0d8fb; /* periwinkle */
+  --bot-8: #eed2ea; /* mauve */
+  --bot-ink: #26232f;
   /* Status colors for text; the --st-* colors are for marks and too light for text on paper. */
   --tx-working: #1d7a45;
   --tx-waiting: #8a5a00;
@@ -73,16 +72,15 @@
     --st-waiting: #e7b33a;
     --st-error: #f06a55;
     --st-quiet: #6c7381;
-    --bot-1: #e0bba4;
-    --bot-2: #ddb7c4;
-    --bot-3: #c6badf;
-    --bot-4: #afcbe0;
-    --bot-5: #b4bdce;
-    --bot-6: #d8cfbd;
-    --bot-7: #b7bee3;
-    --bot-8: #d2b8cf;
-    --bot-face: #1f1c25;
-    --bot-blush: rgb(200 90 120 / 0.45);
+    --bot-1: #e6c1aa;
+    --bot-2: #e3bdca;
+    --bot-3: #cbc0e6;
+    --bot-4: #b3d1e7;
+    --bot-5: #bac4d5;
+    --bot-6: #ded5c3;
+    --bot-7: #bcc4ea;
+    --bot-8: #d8bed5;
+    --bot-ink: #1d1a23;
     --tx-working: #4cc27c;
     --tx-waiting: #e7b33a;
     --tx-error: #f06a55;
@@ -642,14 +640,15 @@ button:disabled {
   }
 }
 
-/* Avatar: a small bot. The id picks its body and face, the outline is the account,
-   the expression and badge are the status. */
+/* Avatar: a small bot. The id picks its face color, head and head piece; the outline is
+   the account; the eyes, the motion and the badge are the status. */
 .avatar {
   position: relative;
   display: inline-block;
   flex: none;
   /* --row-bg is set by the row the avatar sits in. */
   --badge-cut: var(--row-bg, var(--paper));
+  --bot-trim: color-mix(in oklab, var(--bot-fill), var(--bot-ink) 24%);
 }
 
 .avatar svg {
@@ -664,95 +663,136 @@ button:disabled {
   fill: var(--bot-fill);
 }
 
-.acc-unknown .bot-body {
-  stroke-dasharray: 2.6 2;
+.bot-acc {
+  fill: var(--bot-trim);
+  stroke: var(--bot-trim);
+}
+
+.bot-wire {
+  fill: none;
+}
+
+.bot-band {
+  fill: none;
+  stroke: var(--bot-trim);
+  stroke-width: 2.2;
+}
+
+.acc-unknown .bot-head {
+  stroke-dasharray: 2.4 1.9;
 }
 
 .bot-ink {
   stroke: none;
-  fill: var(--bot-face);
+  fill: var(--bot-ink);
 }
 
-.bot-line {
+.bot-smile {
   fill: none;
-  stroke: var(--bot-face);
-  stroke-width: 1.35;
-}
-
-.bot-shine {
-  stroke: none;
-  fill: var(--bot-fill);
-}
-
-.bot-blush {
-  stroke: none;
-  fill: var(--bot-blush);
+  stroke: var(--bot-ink);
+  stroke-width: 1.9;
 }
 
 .bot,
-.bot-eyes {
+.bot-eyes,
+.bot-blink,
+.bot-eye {
   transform-box: fill-box;
-  transform-origin: 50% 100%;
-}
-
-.bot-eyes {
   transform-origin: center;
 }
 
+.bot {
+  transform-origin: 50% 100%;
+}
+
+/* Eyes ease from one status pose to the next. */
+.bot-eye,
+.bot-smile {
+  transition:
+    transform 240ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Only working and waiting move, so a long list of resting bots stays still. */
 .is-working .bot-eyes {
-  animation: bot-blink 5s var(--bot-delay) infinite;
+  animation: bot-scan 7s var(--bot-delay) cubic-bezier(0.77, 0, 0.175, 1) infinite;
+}
+
+.is-working .bot-blink {
+  animation: bot-blink 4.6s var(--bot-delay) infinite;
 }
 
 .is-working .bot {
-  animation: bot-bob 3.2s var(--bot-delay) ease-in-out infinite;
+  animation: bot-nod 3.4s var(--bot-delay) ease-in-out infinite;
 }
 
 .is-waiting .bot {
-  animation: bot-hop 2.4s var(--bot-delay) cubic-bezier(0.3, 0, 0.3, 1) infinite;
+  animation: bot-ask 3s var(--bot-delay) cubic-bezier(0.23, 1, 0.32, 1) infinite;
 }
 
 .is-error .bot {
   transform: rotate(-8deg);
 }
 
+@keyframes bot-scan {
+  0%,
+  14%,
+  86%,
+  100% {
+    transform: translateX(0);
+  }
+  26%,
+  42% {
+    transform: translateX(-1.1px);
+  }
+  58%,
+  74% {
+    transform: translateX(1.1px);
+  }
+}
+
 @keyframes bot-blink {
   0%,
-  94%,
+  93%,
   100% {
     transform: scaleY(1);
   }
-  97% {
-    transform: scaleY(0.1);
+  96.5% {
+    transform: scaleY(0.12);
   }
 }
 
-@keyframes bot-bob {
+@keyframes bot-nod {
   0%,
   100% {
-    transform: translateY(0);
+    transform: rotate(0);
   }
-  50% {
-    transform: translateY(-0.7px);
+  30% {
+    transform: rotate(1.8deg);
+  }
+  70% {
+    transform: rotate(-1.8deg);
   }
 }
 
-@keyframes bot-hop {
+/* A hop, then a held head tilt: "your turn". */
+@keyframes bot-ask {
   0%,
-  55%,
+  48%,
   100% {
-    transform: translateY(0);
+    transform: none;
   }
-  65% {
-    transform: translateY(-2.2px);
+  56% {
+    transform: translateY(-2.2px) rotate(-3deg);
   }
-  75% {
-    transform: translateY(0);
+  64% {
+    transform: translateY(0) rotate(-9deg);
   }
-  82% {
-    transform: translateY(-0.8px);
+  84% {
+    transform: translateY(0) rotate(-9deg);
   }
-  89% {
-    transform: translateY(0);
+  94% {
+    transform: none;
   }
 }
 
@@ -813,17 +853,21 @@ button:disabled {
   height: 6px;
 }
 
-/* Small bots have no expression to animate, and a tilt only blurs them. */
-.avatar-sm .bot,
-.avatar-sm .bot-eyes {
+/* Small bots carry no motion; a tilt only blurs them. */
+.avatar-sm .bot {
   animation: none;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bot,
-  .bot-eyes {
+  .bot-eyes,
+  .bot-blink {
     animation: none !important;
+  }
+  .bot-eye,
+  .bot-smile {
+    transition: none;
   }
 }
 
