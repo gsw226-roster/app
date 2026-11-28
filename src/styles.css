@@ -1161,7 +1161,6 @@ input[type="number"] {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--s4);
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--r1);
@@ -1174,10 +1173,35 @@ input[type="number"] {
   padding: 0;
 }
 
+/* The canvas has no padding of its own: it sits inside .oc-fit and shrinks with the chart,
+   so the canvas' client box is exactly the room the fit has. */
+/* clip, not hidden: a hidden box is still a scroll container, and focusing a node would scroll it. */
+.oc-frame {
+  margin-inline: auto;
+  overflow: clip;
+}
+
+.oc-fit {
+  width: max-content;
+  padding: var(--s4);
+  transform-origin: 0 0;
+}
+
+/* Computers in --oc-cols columns, row by row; OrgChart picks the count that shows the chart biggest. */
 .oc-tree {
   display: grid;
+  grid-template-columns: repeat(var(--oc-cols, 1), max-content);
+  align-items: start;
+  justify-items: start;
   gap: var(--s5);
-  width: max-content;
+}
+
+.oc-zoom {
+  align-self: center;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .oc-branch {

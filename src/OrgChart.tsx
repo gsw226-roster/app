@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { crewLabel, findCrew } from "./Crew";
 import { sessionTitle, statusText, subagentSummary } from "./tree";
@@ -9,6 +9,37 @@ import type { CrewMember, Session } from "./types";
 /** The body a session wears: its crew member's, or the lead's on the lead seat; otherwise picked from its id. */
 export function seatBody(s: Session, lead: boolean, members: CrewMember[]): string | undefined {
   return findCrew(members, s.crew)?.avatar ?? (lead ? findCrew(members, "lead")?.avatar : undefined);
+}
+
+interface Size {
+  w: number;
+  h: number;
+}
+
+/** How far to shrink `content` so all of it fits in `box`; never above actual size, and 1 until both are measured. */
+export function fitScale(content: Size, box: Size): number {
+  if (content.w <= 0 || content.h <= 0 || box.w <= 0 || box.h <= 0) return 1;
+  return Math.min(1, box.w / content.w, box.h / content.h);
+}
+
+/**
+ * How many columns to lay the computers out in (row by row) so the chart shows biggest in `box`.
+ * `gap` sits between computers and `pad` around the chart. Ties keep fewer columns.
+ */
+export function bestColumns(hosts: Size[], gap: number, pad: number, box: Size): number {
+  let best = 1;
+  let bestScale = 0;
+  for (let k = 1; k <= Math.max(1, hosts.length); k++) {
+    const cols = Array.from({ length: k }, (_, c) => Math.max(0, ...hosts.filter((_, i) => i % k === c).map((h) => h.w)));
+    const rows = Array.from({ length: Math.ceil(hosts.length / k) }, (_, r) => Math.max(0, ...hosts.slice(r * k, r * k + k).map((h) => h.h)));
+    const size = {
+      w: cols.reduce((a, b) => a + b, 0) + gap * (k - 1) + 2 * pad,
+      h: rows.reduce((a, b) => a + b, 0) + gap * Math.max(0, rows.length - 1) + 2 * pad,
+    };
+    const scale = fitScale(size, box);
+    if (scale > bestScale) [best, bestScale] = [k, scale];
+  }
+  return best;
 }
 
 const rowKey = (r: Row) => `${r.host.id}:${r.s.key}`;
@@ -139,10 +170,34 @@ export function OrgChartView({ tree, members, open, onToggle }: OrgChartViewProp
 
 export function OrgChart({ tree, members, onClose }: { tree: HostNode[]; members: CrewMember[]; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [whole, setWhole] = useState(true);
+  const [size, setSize] = useState({ content: { w: 0, h: 0 }, box: { w: 0, h: 0 }, cols: 1 });
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  // offsetWidth/Height ignore the transform, so they are the chart's actual size at any scale.
+  useLayoutEffect(() => {
+    const c = canvas.current;
+    const t = content.current;
+    if (!c || !t || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const box = { w: c.clientWidth, h: c.clientHeight };
+      const hosts = [...t.querySelectorAll<HTMLElement>(".oc-tree > li")].map((h) => ({ w: h.offsetWidth, h: h.offsetHeight }));
+      const tree = t.querySelector(".oc-tree");
+      const gap = tree ? parseFloat(getComputedStyle(tree).rowGap) || 0 : 0;
+      const pad = parseFloat(getComputedStyle(t).paddingLeft) || 0;
+      setSize({ content: { w: t.offsetWidth, h: t.offsetHeight }, box, cols: bestColumns(hosts, gap, pad, box) });
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(c);
+    ro.observe(t);
+    return () => ro.disconnect();
+  }, []);
+  const fit = fitScale(size.content, size.box);
+  const scale = whole ? fit : 1;
   const toggle = (key: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
@@ -152,10 +207,19 @@ export function OrgChart({ tree, members, onClose }: { tree: HostNode[]; members
   return (
     <dialog ref={ref} className="settings orgchart" onClose={onClose} aria-labelledby="orgchart-title">
       <h2 id="orgchart-title">조직도</h2>
-      <div className="oc-canvas">
-        <OrgChartView tree={tree} members={members} open={open} onToggle={toggle} />
+      <div ref={canvas} className="oc-canvas">
+        {/* The frame takes the scaled size, so the canvas scrolls only at actual size. */}
+        <div className="oc-frame" style={{ width: Math.floor(size.content.w * scale), height: Math.floor(size.content.h * scale) }}>
+          <div ref={content} className="oc-fit" style={{ transform: scale < 1 ? `scale(${scale})` : undefined, "--oc-cols": size.cols } as CSSProperties}>
+            <OrgChartView tree={tree} members={members} open={open} onToggle={toggle} />
+          </div>
+        </div>
       </div>
       <div className="row end">
+        <span className="oc-zoom">{Math.round(scale * 100)}%</span>
+        <button type="button" disabled={fit >= 1} onClick={() => setWhole(!whole)}>
+          {whole ? "실제 크기" : "전체 보기"}
+        </button>
         <button type="button" onClick={() => ref.current?.close()}>
           닫기
         </button>

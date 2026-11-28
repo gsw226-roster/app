@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { OrgChartView, seatBody } from "./OrgChart";
+import { OrgChartView, bestColumns, fitScale, seatBody } from "./OrgChart";
 import { buildTree } from "./tree";
 import type { HostNode } from "./tree";
 import type { CrewMember, Host, Session, Subagent } from "./types";
@@ -176,5 +176,38 @@ describe("org chart", () => {
     expect(seatBody(s({}), true, crew)).toBe("acorn");
     expect(seatBody(s({ crew: "frontend" }), true, crew)).toBe("star");
     expect(seatBody(s({}), false, crew)).toBeUndefined();
+  });
+});
+
+describe("fitScale", () => {
+  it("shrinks by the tighter of the two ratios", () => {
+    expect(fitScale({ w: 2000, h: 500 }, { w: 1000, h: 1000 })).toBe(0.5);
+    expect(fitScale({ w: 500, h: 4000 }, { w: 1000, h: 1000 })).toBe(0.25);
+  });
+
+  it("never grows past actual size", () => {
+    expect(fitScale({ w: 300, h: 200 }, { w: 1000, h: 1000 })).toBe(1);
+  });
+
+  it("stays at actual size when nothing has been measured", () => {
+    expect(fitScale({ w: 0, h: 0 }, { w: 1000, h: 800 })).toBe(1);
+    expect(fitScale({ w: 1200, h: 900 }, { w: 0, h: 0 })).toBe(1);
+  });
+});
+
+describe("bestColumns", () => {
+  const box = { w: 1180, h: 554 };
+
+  it("stacks computers when the chart is short enough to fit at actual size", () => {
+    expect(bestColumns([{ w: 748, h: 252 }, { w: 580, h: 44 }], 24, 16, box)).toBe(1);
+  });
+
+  it("puts computers side by side when stacking them would be too tall", () => {
+    expect(bestColumns([{ w: 967, h: 1212 }, { w: 1015, h: 768 }], 24, 16, box)).toBe(2);
+  });
+
+  it("uses one column for a single computer or none", () => {
+    expect(bestColumns([{ w: 900, h: 3000 }], 24, 16, box)).toBe(1);
+    expect(bestColumns([], 24, 16, box)).toBe(1);
   });
 });
