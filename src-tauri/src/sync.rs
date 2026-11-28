@@ -172,6 +172,7 @@ fn add_sessions(host: &mut Host, synced: &[SyncSession]) {
             pending_permissions: 0,
             subagents: vec![],
             crew: None,
+            parent: None,
         });
     }
 }
@@ -301,6 +302,7 @@ mod tests {
             pending_permissions: 0,
             subagents: vec![Subagent { id: "x".into(), kind: Some("FAKE-KIND".into()), description: Some("FAKE-SECRET-DESC".into()), model: None, status: Status::Done, updated_at: None, crew: None }],
             crew: Some("FAKE-CREW".into()),
+            parent: Some("FAKE-PARENT".into()),
         }
     }
 
@@ -326,7 +328,7 @@ mod tests {
         let f = host_file(&snap(), 2_000);
         assert_eq!(f.sessions.len(), 1, "Paseo agents are not uploaded");
         let md = render("Mac", &f);
-        for bad in ["FAKE-SECRET", "FAKE-RAW", "FAKE-KIND", "FAKE-CREW", "claude-work", "/fake/home", "statusline", "sid-a"] {
+        for bad in ["FAKE-SECRET", "FAKE-RAW", "FAKE-KIND", "FAKE-CREW", "FAKE-PARENT", "claude-work", "/fake/home", "statusline", "sid-a"] {
             assert!(!md.contains(bad), "{bad} leaked");
         }
         let v: serde_json::Value = serde_json::to_value(&f).unwrap();

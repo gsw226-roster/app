@@ -55,6 +55,8 @@ pub struct Session {
     pub subagents: Vec<Subagent>,
     /// Crew member the session ran as: Paseo label `crew=<id>` or `claude --agent <id>`.
     pub crew: Option<String>,
+    /// Paseo agent id of the agent that spawned this one. None for local and synced sessions.
+    pub parent: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]

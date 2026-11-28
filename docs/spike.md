@@ -109,6 +109,7 @@
 - Windows 항목의 `cwd`는 `~`로 줄지 않은 `C:\Users\...` 형식이다. 경로 구분자가 `\`다.
 - `inspect`는 Windows에서도 같은 필드(`Archived`, `UpdatedAt`, `PendingPermissions`, `ParentAgentId`)를 준다.
 - `paseo agent open`은 `--host`와 `--server <server-id>`를 받는다(`--help` 확인).
+- 부모 라벨(2026-11-28, Paseo 0.18.0): 다른 에이전트가 띄운 에이전트의 `ls` 항목 `labels`에 `paseo.parent-agent-id`(부모 에이전트 UUID)와 `paseo.parent-server-id`(`srv_...`)가 있다. 부모 없는 에이전트에는 키가 없다. 이 시점 Mac 27개 중 13개에 있었고 부모는 모두 같은 호스트 목록에 있었다. Windows 30개에는 없었다. 앱은 이 값, 없으면 손으로 단 `lead=<id>`를 `parent`로 싣는다.
 
 ### 상태줄 입력의 `rate_limits` (Claude Code 2.1.332 실행 파일 분석)
 실제 상태줄 호출을 가로채 본 값이 아니라, 실행 파일 안의 상태줄 입력을 만드는 코드에서 읽은 형식이다. 실제 호출 확인은 상태줄 교체 후 따로 적는다.

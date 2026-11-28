@@ -118,6 +118,7 @@ mod tests {
             pending_permissions: 0,
             subagents: vec![],
             crew: None,
+            parent: None,
         }
     }
 

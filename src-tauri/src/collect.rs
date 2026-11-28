@@ -170,6 +170,7 @@ impl HostPoller {
                     pending_permissions: pending,
                     subagents: vec![],
                     crew: i.label("crew"),
+                    parent: i.parent(),
                 }
             })
             .collect()
@@ -298,6 +299,7 @@ mod tests {
             pending_permissions: 0,
             subagents: vec![],
             crew: None,
+            parent: None,
         }
     }
 
