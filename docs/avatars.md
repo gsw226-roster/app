@@ -4,55 +4,67 @@
 
 ## 생성
 
-Grok CLI(1.0.77) 이미지 생성으로 한 장씩 만든다. 결과는 1024x1024 불투명 PNG다. 저장소 밖 임시 폴더에서 만든다.
+Grok CLI(1.0.77) 이미지 생성으로 몸마다 한 번 불러 후보 3장을 만든다. 결과는 1024x1024 불투명 PNG다. 저장소 밖 임시 폴더에서 만들고, 동시에 2개까지 돌린다.
 
 ```sh
-grok -p "Generate one image with your image generation tool and save it as PNG into the current directory as <name>.png. Then reply with only the saved file path. Image: <공통 스타일> The character: <몸 설명>." \
-  --cwd <임시 폴더> --permission-mode bypassPermissions --max-turns 12
+grok -p "Generate 3 separate images with your image generation tool, one generation per image, all from the same description below, and save them as PNG into the current directory as: <name>-1.png <name>-2.png <name>-3.png. Then reply with only the saved file paths. Image: <공통 스타일> The character: <몸 설명>." \
+  --cwd <임시 폴더> --permission-mode bypassPermissions --max-turns 20
 ```
 
-`--tools`로 도구를 제한하면 이미지 도구를 못 찾으니 주지 않는다.
+`--tools`로 도구를 제한하면 이미지 도구를 못 찾으니 주지 않는다. 투명 배경을 달라고 하면 체크무늬를 그린 불투명 그림이 나온다(2026-11 시험). 그래서 순수한 초록 배경으로 받아 지운다. Codex CLI(0.171.0)는 ChatGPT 로그인으로 쓸 수 있는 모델에 이미지 도구가 붙지 않아 쓰지 않았다.
 
 공통 스타일(부드러운 3D 점토, 비닐 토이 느낌):
 
-> Soft 3D clay vinyl toy render of one cute chubby character, front view, centered, the character filling about 70% of the square frame. Light bright pastel colors, smooth matte surface, soft diffuse light from the upper left, gentle low-contrast shading, the lower part slightly darker for volume, one small soft highlight on the upper left. Completely blank smooth face: absolutely no eyes, no mouth, no nose, no blush, no facial features at all. No outline, no stroke, no texture, no fur, no glossy shine, no cast shadow, no ground, no text, no accessories, no props. Plain solid flat pure green background #00FF00 with nothing else on it, no gradient, no vignette.
+> Soft 3D clay vinyl toy render of one cute chubby character, front view, centered, the whole character visible with a generous empty margin, filling about 70% of the square frame. A clean, simple, bold silhouette that stays readable as a tiny icon. Light bright pastel colors, smooth matte surface with a very clean finish, soft diffuse studio light from the upper left, gentle low-contrast shading, the lower part slightly darker for volume, one small soft highlight on the upper left. Completely blank smooth face: absolutely no eyes, no mouth, no nose, no blush, no facial features at all. No outline, no stroke, no texture, no fur, no glossy shine, no cast shadow, no ground, no text, no accessories, no props. Plain solid flat pure green background #00FF00 with nothing else on it, no gradient, no vignette.
 
 배경을 순수한 초록으로 두는 것은 지우기 쉽게 하려는 것이다. 몸 색은 상태 색(초록, 노랑, 빨강)과 겹치지 않게, 초록 배경과도 헷갈리지 않게 고른다.
 
-몸마다 후보를 3장씩 만들어 고른다. 기준은 실루엣이 또렷한지, 얼굴 자리에 눈코입이 없는지, 32px로 줄여도 무엇인지 알아보는지, 24종이 한 세트로 보이는지(빛 방향, 음영 세기, 채도)다. 2026-11 판은 74장을 만들어 골랐다. 구름은 혹이 많은 후보가 포도송이처럼 보여서 아래 설명으로 따로 2장을 더 만들었다.
+몸마다 후보 3장 중 하나를 고른다. 기준은 실루엣이 또렷한지, 얼굴 자리에 눈코입이 없는지, 32px와 18px로 줄여도 무엇인지 알아보는지, 전체가 한 세트로 보이는지(빛 방향, 음영 세기, 채도)다. 2026-11 두 번째 판(36종)은 시험 1장을 빼고 111장을 만들어 골랐다. 강낭콩은 첫 후보들이 콩 모양을 잃어서 아래 설명으로 3장을 더 만들었다.
 
 ## 몸별 설명
 
 | 이름 | 설명 |
 |---|---|
 | acorn | a plump round acorn: a round body in soft pastel apricot with a smooth rounded cap on top in soft pastel caramel brown and a tiny short rounded stem on the cap |
+| axolotl | a round chubby axolotl head with three soft rounded feathery gill fronds sticking out on each side, soft pastel pink body with slightly deeper rose pink gills |
 | bat | a round chubby body with two small rounded bat wings at the sides and two tiny pointed ears, soft pastel slate blue gray |
-| bean | a plump kidney bean shape lying horizontally, soft pastel lilac |
+| bean | a plump kidney bean shape lying horizontally, wider than tall, clearly curved like a classic kidney bean with a gentle inward dent along the middle of the bottom edge and a smooth rounded top, soft pastel lilac |
 | bear | a round chubby head-shaped body about as wide as tall with two small round bear ears on top, soft pastel latte brown |
 | blob | a perfectly round chubby ball-shaped body, soft pastel apricot |
 | bunny | a round chubby body with two long upright rounded bunny ears, medium soft pastel lilac purple |
 | cat | a round chubby head-shaped body with two small rounded triangular cat ears on top, soft pastel pink |
 | chick | a plump round baby bird body with a small three-feather tuft on top and two tiny rounded wing nubs at the sides, medium soft pastel apricot orange, no beak |
 | cloud | a simple puffy cloud: one wide smooth rounded body, wider than tall, with three or four large soft round bumps only along the top edge, flat-ish rounded bottom, the front surface smooth and unbroken, soft pastel lavender |
+| crab | a chubby round crab body, wider than tall, with two big rounded claws raised up on both sides, no legs visible, soft pastel peach orange |
+| cupcake | a chubby cupcake with a big round swirled frosting top in soft pastel pink and a short ridged wrapper cup in soft pastel sky blue |
 | dino | a plump round blob body with three small soft rounded spikes along the top, no legs, no arms, smooth and simple, soft pastel sky blue |
 | drop | a plump water droplet shape with a softly rounded tip pointing up, soft pastel sky blue |
 | egg | a plump upright egg shape, soft pastel peach pink |
+| elephant | a round chubby elephant head with two big round floppy ears on the sides and a short thick rounded trunk hanging down in the middle, soft pastel periwinkle gray |
+| fox | a round chubby fox head with two big tall pointed ears on top and soft fluffy cheek points at the lower sides, soft pastel apricot orange with pale cream lower half of the face and cream ear insides |
 | ghost | a plump rounded ghost shape with a soft wavy scalloped bottom edge, soft pastel periwinkle blue |
 | heart | a puffy plump rounded heart shape, soft pastel pink |
+| hedgehog | a round chubby hedgehog seen from the front: soft rounded spikes all around the top and sides in soft pastel mocha brown, with a big smooth round face area in pale cream |
 | jellyfish | a jellyfish with a round dome bell and four short wavy rounded tentacles underneath, soft pastel lilac |
-| koala | a round chubby koala head with two big round ears sticking out to the left and right sides, soft pastel lavender gray |
+| koala | a round chubby koala head with two big round fluffy-shaped ears sticking out to the left and right sides, soft pastel lavender gray |
 | mochi | a wide squished soft rice cake dumpling shape, flattened oval wider than tall, soft pastel rose pink |
+| moon | a plump puffy crescent moon shape, thick and rounded, tips pointing up and to the right, soft pastel periwinkle lavender |
 | mushroom | a chubby mushroom with a big round dome cap in soft pastel mauve and a short fat stem in pale cream |
 | octopus | a round octopus head with four short thick stubby rounded legs at the bottom, simple and chunky, soft pastel peach pink |
+| penguin | a plump round baby penguin body with two tiny rounded flippers at the sides, soft pastel slate navy blue back and head, with a big smooth pale cream patch covering the whole front of the face and belly |
+| planet | a round chubby planet ball in soft pastel aqua blue with one smooth flat tilted ring around it in soft pastel apricot |
 | pudding | a plump custard pudding shape, a rounded dome slightly wider at the bottom, cream body with a soft caramel brown top |
 | puppy | a round chubby puppy head with two long floppy rounded ears hanging down the sides, soft pastel tan beige |
 | riceball | a plump rounded triangle rice ball shape with very soft corners, soft pastel warm sand beige |
+| sheep | a round fluffy sheep: a cloud-like body of big round puffy wool bumps all around in pale cream white, with a smooth oval face in soft pastel latte beige in the middle and two small rounded ears sticking out sideways |
+| snail | a chubby snail: a big round spiral shell in soft pastel lilac on its back, and a soft rounded body in pale peach peeking out at the front left with a rounded head, no antennae |
 | star | a puffy rounded five-pointed star with very soft rounded points, soft pastel lavender |
 | tadpole | a round tadpole with a big round head and a short curved tail swishing to one side, soft pastel periwinkle |
+| whale | a chubby round whale seen from the front-side, wider than tall, with a small rounded tail fluke curling up on one side, soft pastel cornflower blue |
 
 ## 배경 제거와 크기 맞춤
 
-임시 venv(Pillow, NumPy, SciPy)에서 아래 스크립트를 돌린다: `python cut.py raw/<name>.png src/assets/avatars/<name>.png`. 출력 세 수(가장 큰 내접원의 중심 x, y와 반지름, 0~1)는 `FACES`의 눈 위치를 잡는 출발점이다. 실제 값은 그림을 보고 손으로 맞췄다(버섯은 기둥, 푸딩은 캐러멜 아래, 해파리는 갓).
+임시 venv(Pillow, NumPy, SciPy)에서 아래 스크립트를 돌린다: `python cut.py raw/<name>.png src/assets/avatars/<name>.png`. 출력 세 수(가장 큰 내접원의 중심 x, y와 반지름, 0~1)는 `FACES`의 눈 위치를 잡는 출발점이다. 실제 값은 그림을 보고 손으로 맞췄다(버섯은 기둥, 푸딩은 캐러멜 아래, 해파리는 갓, 컵케이크는 컵, 달은 두꺼운 아래쪽, 달팽이는 머리, 고래는 앞쪽, 양과 고슴도치는 가운데 얼굴).
 
 1. 초록 정도 `g - max(r, b)`로 알파를 만든다. 테두리 픽셀의 중앙값을 배경으로 보므로 배경 초록이 조금 어둡거나 고르지 않아도 된다.
 2. 가장 큰 덩어리만 남기고 안쪽 구멍을 채운다.
