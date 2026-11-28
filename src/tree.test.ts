@@ -8,6 +8,10 @@ import {
   hostCountLabel,
   isVisible,
   liveSubagents,
+  notchAction,
+  notchPanel,
+  notchStrip,
+  notchTargets,
   pickLead,
   parentLabel,
   percentLabel,
@@ -475,5 +479,69 @@ describe("spotlight", () => {
     );
     const list = spotlight(tree, NOW);
     expect(list.map((x) => [x.host.id, x.project.lead.s.key])).toEqual([["mac", "l"]]);
+  });
+});
+
+describe("notch", () => {
+  const targets = (sessions: Session[], hosts: Host[] = []) => notchTargets(buildTree([host(sessions), ...hosts], false, NOW));
+  const ks = (items: { row: Row }[]) => items.map((x) => x.row.s.key);
+
+  it("takes waiting, error and working sessions from every computer, waiting first, then recent", () => {
+    const items = targets(
+      [
+        s({ key: "work-old", cwd: "/fake/a", status: "working", updatedAt: NOW - 5 * HOUR }),
+        s({ key: "done", cwd: "/fake/a", status: "done" }),
+        s({ key: "work-new", cwd: "/fake/b", status: "working", updatedAt: NOW - 1000 }),
+        s({ key: "err", cwd: "/fake/c", status: "error", updatedAt: NOW - 9 * HOUR }),
+        s({ key: "wait", cwd: "/fake/d", status: "waiting", updatedAt: NOW - 20 * HOUR }),
+        s({ key: "archived", cwd: "/fake/e", status: "waiting", archived: true }),
+        s({ key: "idle", cwd: "/fake/f", status: "idle" }),
+      ],
+      [host([s({ key: "win-wait", cwd: "C:\\fake\\g", status: "waiting", updatedAt: NOW - 1000 })], { id: "win", label: "Windows", local: false })],
+    );
+    expect(ks(items)).toEqual(["win-wait", "wait", "err", "work-new", "work-old"]);
+    expect(items[0].project).toBe("g");
+  });
+
+  it("marks the lead of a team the way the list does", () => {
+    const items = targets([
+      s({ key: "lead", status: "working", updatedAt: NOW - 3000 }),
+      s({ key: "m1", parent: "lead", status: "working", updatedAt: NOW - 1000 }),
+      s({ key: "solo", cwd: "/fake/solo", status: "working", updatedAt: NOW - 2000 }),
+    ]);
+    expect(items.map((x) => [x.row.s.key, x.lead])).toEqual([
+      ["m1", false],
+      ["solo", false],
+      ["lead", true],
+    ]);
+  });
+
+  const many = (n: number) => targets(Array.from({ length: n }, (_, i) => s({ key: `k${i}`, cwd: `/fake/p${i}`, status: "working", updatedAt: NOW - i * 1000 })));
+
+  it("fills up to six slots from the left, three a side", () => {
+    expect(notchStrip([])).toMatchObject({ avatars: [], more: 0, left: 0, right: 0 });
+    expect(notchStrip(many(1))).toMatchObject({ more: 0, left: 1, right: 0 });
+    expect(notchStrip(many(4))).toMatchObject({ more: 0, left: 3, right: 1 });
+    const six = notchStrip(many(6));
+    expect([six.avatars.length, six.more, six.left, six.right]).toEqual([6, 0, 3, 3]);
+  });
+
+  it("turns the last slot into +N past six", () => {
+    const st = notchStrip(many(9));
+    expect(ks(st.avatars)).toEqual(["k0", "k1", "k2", "k3", "k4"]);
+    expect([st.more, st.left, st.right]).toEqual([4, 3, 3]);
+  });
+
+  it("lists up to eight rows in the panel and counts the rest", () => {
+    expect(notchPanel(many(8))).toMatchObject({ more: 0 });
+    const p = notchPanel(many(11));
+    expect(p.rows.length).toBe(8);
+    expect(p.more).toBe(3);
+  });
+
+  it("opens a Paseo session in Paseo and anything else in roster", () => {
+    const paseo = { s: s({ key: "p", agentId: "agent-1" }), host: host([], { id: "win" }) };
+    expect(notchAction(paseo)).toEqual(["open_agent", { hostId: "win", agentId: "agent-1" }]);
+    expect(notchAction({ s: s({ source: "local", agentId: null }), host: host([]) })).toEqual(["open_main", {}]);
   });
 });

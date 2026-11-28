@@ -148,6 +148,8 @@ pub struct AppConfig {
     pub hosts: Vec<HostConfig>,
     pub notify: NotifyConfig,
     pub sync: SyncConfig,
+    /// Show running sessions beside the MacBook notch (macOS with a notch screen only).
+    pub notch: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -166,7 +168,7 @@ impl Default for SyncConfig {
 
 impl Default for AppConfig {
     fn default() -> Self {
-        AppConfig { paseo_bin: default_paseo_bin(), hosts: default_hosts(), notify: NotifyConfig::default(), sync: SyncConfig::default() }
+        AppConfig { paseo_bin: default_paseo_bin(), hosts: default_hosts(), notify: NotifyConfig::default(), sync: SyncConfig::default(), notch: true }
     }
 }
 
@@ -257,6 +259,9 @@ mod tests {
         assert_eq!(c.notify.limit_percent, 80.0);
         assert_eq!(c.hosts.len(), 2);
         assert!(c.sync.enabled && c.sync.repo.ends_with("roster-sync"));
+        assert!(c.notch);
+        let off: AppConfig = serde_json::from_str(r#"{"notch":false}"#).unwrap();
+        assert!(!off.notch);
     }
 
     #[test]

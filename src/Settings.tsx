@@ -120,6 +120,13 @@ export function Settings({ onClose }: { onClose: () => void }) {
               <p className="hint">파일 경로만 저장합니다. 연결 문자열 값은 저장하거나 보여 주지 않습니다.</p>
             </fieldset>
           )}
+          <fieldset>
+            <legend>노치</legend>
+            <label className="check">
+              <input type="checkbox" checked={cfg.notch} onChange={(e) => save({ ...cfg, notch: e.target.checked })} />
+              노치에 진행 중인 세션 표시
+            </label>
+          </fieldset>
         </>
       )}
       <AutostartView status={auto} onToggle={toggleAuto} />
