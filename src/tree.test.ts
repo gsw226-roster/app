@@ -41,6 +41,7 @@ function s(over: Partial<Session>): Session {
     archived: false,
     pendingPermissions: 0,
     subagents: [],
+    crew: null,
     ...over,
   };
 }
@@ -211,7 +212,7 @@ describe("display names", () => {
 });
 
 describe("subagents", () => {
-  const sub = (status: Status, id: string = status): Subagent => ({ id, kind: null, description: null, model: null, status, updatedAt: null });
+  const sub = (status: Status, id: string = status): Subagent => ({ id, kind: null, description: null, model: null, status, updatedAt: null, crew: null });
 
   it("summarizes the folded list", () => {
     const subs = [sub("working"), ...Array.from({ length: 10 }, (_, i) => sub("done", `d${i}`))];

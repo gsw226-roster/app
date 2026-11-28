@@ -478,6 +478,16 @@ button:disabled {
   color: var(--muted);
 }
 
+.srow-crew {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.srow-crew-name {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .srow-tag {
   color: var(--muted);
   font-size: var(--t-meta);
@@ -1015,5 +1025,68 @@ input[type="number"] {
   border: 1px solid var(--line);
   border-radius: var(--r1);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Crew dialog */
+.crew-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s3);
+}
+
+.crew-item {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: var(--s3);
+  align-items: center;
+}
+
+.crew-body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.crew-id {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+}
+
+.crew-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.crew-role {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.crew-state {
+  margin-left: auto;
+  font-size: var(--t-small);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.crew-state.is-installed {
+  color: var(--tx-working);
+}
+
+.crew-state.is-different {
+  color: var(--tx-waiting);
+}
+
+.crew-skills {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--t-meta);
   overflow-wrap: anywhere;
 }

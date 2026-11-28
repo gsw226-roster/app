@@ -105,7 +105,7 @@ fn provider_key(name: &str) -> String {
     format!("claude-{name}")
 }
 
-fn fingerprint(b: &[u8]) -> String {
+pub(crate) fn fingerprint(b: &[u8]) -> String {
     let mut h = DefaultHasher::new();
     h.write(b);
     format!("{}-{:016x}", b.len(), h.finish())

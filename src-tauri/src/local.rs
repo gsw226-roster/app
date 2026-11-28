@@ -192,6 +192,8 @@ pub struct TranscriptInfo {
     pub model: Option<String>,
     pub task: Option<String>,
     pub account_uuid: Option<String>,
+    /// `claude --agent <name>` writes `{"type":"agent-setting","agentSetting":"<name>"}`.
+    pub agent: Option<String>,
 }
 
 fn read_range(p: &Path, from_end: bool, max: u64) -> String {
@@ -248,6 +250,9 @@ fn read_transcript_with(p: &Path, tail_bytes: u64) -> TranscriptInfo {
             if info.account_uuid.is_none() && v.get("type").and_then(|x| x.as_str()) == Some("session-owner") {
                 info.account_uuid = v.get("accountUuid").and_then(|x| x.as_str()).map(str::to_string);
             }
+            if info.agent.is_none() && v.get("type").and_then(|x| x.as_str()) == Some("agent-setting") {
+                info.agent = v.get("agentSetting").and_then(|x| x.as_str()).map(str::to_string);
+            }
             if let Some(c) = v.get("cwd").and_then(|x| x.as_str()) {
                 info.cwd = Some(c.to_string());
             }
@@ -292,6 +297,7 @@ pub fn read_subagents(session_dir: &Path, now: u64) -> Vec<Subagent> {
                 model: s("model"),
                 status: if !finished && recent { Status::Working } else { Status::Done },
                 updated_at,
+                crew: None,
             })
         })
         .collect();
@@ -442,6 +448,7 @@ pub fn collect_sessions(inp: &LocalInput, cache: &mut TranscriptCache) -> HashMa
                         archived: false,
                         pending_permissions: 0,
                         subagents: read_subagents(&proj.join(&sid), inp.now),
+                        crew: t.agent,
                     },
                 );
             }
@@ -585,6 +592,16 @@ pub mod tests {
         assert_eq!(label_for_dir(Path::new("/h/.claude")), "main");
         assert_eq!(label_for_dir(Path::new("C:\\Users\\U\\.claude-work")), "work");
         assert_eq!(label_for_dir(Path::new("C:\\Users\\U\\.claude\\")), "main");
+    }
+
+    #[test]
+    fn agent_setting_names_the_agent() {
+        let t = TempDir::new("agent");
+        let f = t.0.join("s.jsonl");
+        write(&f, "{\"type\":\"agent-setting\",\"agentSetting\":\"fake-crew\",\"sessionId\":\"s\"}\n{\"type\":\"user\",\"cwd\":\"/fake\"}\n");
+        assert_eq!(read_transcript(&f).agent.as_deref(), Some("fake-crew"));
+        write(&f, "{\"type\":\"user\",\"cwd\":\"/fake\"}\n");
+        assert_eq!(read_transcript(&f).agent, None);
     }
 
     #[test]

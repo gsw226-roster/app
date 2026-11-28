@@ -2,6 +2,7 @@ pub mod accounts;
 pub mod autostart;
 pub mod collect;
 pub mod config;
+pub mod crew;
 pub mod local;
 pub mod model;
 pub mod notify;
@@ -129,6 +130,17 @@ fn accounts_apply(s: State<Shared>, plan: accounts::Plan) -> Result<String, Stri
 #[tauri::command]
 fn account_launch(label: String) -> Result<(), String> {
     accounts::launch(&label, &config::home())
+}
+
+#[tauri::command]
+fn crew_preview(req: crew::Request) -> Result<crew::Plan, String> {
+    crew::preview(req, &config::home())
+}
+
+/// The only command that writes `~/.claude/agents/roster/`; it needs the plan the user confirmed.
+#[tauri::command]
+fn crew_apply(plan: crew::Plan) -> Result<String, String> {
+    crew::apply(&plan, &config::home())
 }
 
 #[tauri::command]
@@ -292,6 +304,8 @@ pub fn run() {
             accounts_preview,
             accounts_apply,
             account_launch,
+            crew_preview,
+            crew_apply,
             autostart_status,
             autostart_set
         ])

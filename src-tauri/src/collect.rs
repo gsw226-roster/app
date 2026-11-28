@@ -1,4 +1,5 @@
 use crate::config::{expand_tilde, home, now_ms, parse_iso_ms, AppConfig, HostConfig};
+use crate::crew;
 use crate::local::{self, ConfigDir, HistoryCache, LocalInput};
 use crate::model::{Account, Host, Session, Snapshot, Source, Usage};
 use crate::paseo::{self, Endpoint, Inspect, PaseoCmd};
@@ -168,6 +169,7 @@ impl HostPoller {
                     archived: ins.and_then(|x| x.archived).unwrap_or(false),
                     pending_permissions: pending,
                     subagents: vec![],
+                    crew: i.label("crew"),
                 }
             })
             .collect()
@@ -220,6 +222,9 @@ pub fn merge_local(host: &mut Host, mut local: HashMap<String, Session>, links: 
             if s.task.is_none() {
                 s.task = l.task.clone();
             }
+            if s.crew.is_none() {
+                s.crew = l.crew.clone();
+            }
             used.insert(sid.clone());
         }
     }
@@ -246,7 +251,18 @@ pub fn assemble(mut hosts: Vec<Host>, local: &mut LocalState, home: &Path) -> Sn
     if let Some(h) = hosts.iter_mut().find(|h| h.local) {
         merge_local(h, sessions, &links);
     }
-    Snapshot { hosts, accounts: accounts(&dirs), taken_at: now_ms(), synced: vec![] }
+    tag_crew(&mut hosts, crew::is_member);
+    Snapshot { hosts, accounts: accounts(&dirs), taken_at: now_ms(), synced: vec![], crew: crew::members(home) }
+}
+
+/// Keeps `crew` only for ids that are crew members, and marks subagents whose type is one.
+pub fn tag_crew(hosts: &mut [Host], is_member: impl Fn(&str) -> bool) {
+    for s in hosts.iter_mut().flat_map(|h| h.sessions.iter_mut()) {
+        s.crew = s.crew.take().filter(|c| is_member(c));
+        for sub in s.subagents.iter_mut() {
+            sub.crew = sub.kind.clone().filter(|k| is_member(k));
+        }
+    }
 }
 
 /// One full synchronous pass, for `roster dump`.
@@ -281,6 +297,7 @@ mod tests {
             archived: false,
             pending_permissions: 0,
             subagents: vec![],
+            crew: None,
         }
     }
 
@@ -289,7 +306,7 @@ mod tests {
         let mut host = Host { id: "mac".into(), label: "Mac".into(), connected: true, error: None, local: true, sessions: vec![s("agent-1", Source::Paseo)] };
         let mut linked = s("sess-1", Source::Local);
         linked.model = Some("claude-fake".into());
-        linked.subagents = vec![Subagent { id: "x".into(), kind: None, description: None, model: None, status: Status::Done, updated_at: None }];
+        linked.subagents = vec![Subagent { id: "x".into(), kind: None, description: None, model: None, status: Status::Done, updated_at: None, crew: None }];
         let local: HashMap<_, _> = [("sess-1".to_string(), linked), ("sess-2".to_string(), s("sess-2", Source::Local))].into();
         let links: HashMap<_, _> = [("agent-1".to_string(), "sess-1".to_string())].into();
         merge_local(&mut host, local, &links);
@@ -299,6 +316,31 @@ mod tests {
         assert_eq!(a.model.as_deref(), Some("claude-fake"));
         assert_eq!(a.subagents.len(), 1);
         assert_eq!(host.sessions[1].key, "sess-2");
+    }
+
+    #[test]
+    fn tags_only_crew_members() {
+        let sub = |kind: &str| Subagent { id: kind.into(), kind: Some(kind.into()), description: None, model: None, status: Status::Done, updated_at: None, crew: None };
+        let mut a = s("agent-1", Source::Paseo);
+        a.crew = Some("frontend".into());
+        a.subagents = vec![sub("tester"), sub("Explore")];
+        let mut b = s("sess-2", Source::Local);
+        b.crew = Some("humanize-monolith".into());
+        let mut hosts = vec![Host { id: "mac".into(), label: "Mac".into(), connected: true, error: None, local: true, sessions: vec![a, b] }];
+        tag_crew(&mut hosts, |id| ["frontend", "tester"].contains(&id));
+        let ss = &hosts[0].sessions;
+        assert_eq!(ss[0].crew.as_deref(), Some("frontend"));
+        assert_eq!(ss[0].subagents.iter().map(|x| x.crew.as_deref()).collect::<Vec<_>>(), [Some("tester"), None]);
+        assert_eq!(ss[1].crew, None, "an agent that is not crew");
+    }
+
+    #[test]
+    fn linked_local_session_brings_its_crew() {
+        let mut host = Host { id: "mac".into(), label: "Mac".into(), connected: true, error: None, local: true, sessions: vec![s("agent-1", Source::Paseo)] };
+        let mut linked = s("sess-1", Source::Local);
+        linked.crew = Some("tester".into());
+        merge_local(&mut host, [("sess-1".to_string(), linked)].into(), &[("agent-1".to_string(), "sess-1".to_string())].into());
+        assert_eq!(host.sessions[0].crew.as_deref(), Some("tester"));
     }
 
     #[test]

@@ -28,6 +28,8 @@ pub struct Subagent {
     pub model: Option<String>,
     pub status: Status,
     pub updated_at: Option<u64>,
+    /// Crew member id when `kind` (the agent type) is one.
+    pub crew: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -51,6 +53,8 @@ pub struct Session {
     pub archived: bool,
     pub pending_permissions: usize,
     pub subagents: Vec<Subagent>,
+    /// Crew member the session ran as: Paseo label `crew=<id>` or `claude --agent <id>`.
+    pub crew: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -109,4 +113,5 @@ pub struct Snapshot {
     pub accounts: Vec<Account>,
     pub taken_at: u64,
     pub synced: Vec<SyncedHost>,
+    pub crew: Vec<crate::crew::Member>,
 }

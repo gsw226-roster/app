@@ -34,11 +34,14 @@ const EYE_X = 4.6;
 const EYE_W = 4;
 const EYE_H = 7;
 
-/** The body a session id picks. Exported for tests. */
-export function look(id: string) {
+/** The body a session id picks, from the bodies not in `avoid` (the ones crew members wear).
+ * Returns an index into BODIES. Exported for tests. */
+export function look(id: string, avoid: readonly string[] = []) {
   const r = rng(hash(id));
+  const free = BODIES.filter((b) => !avoid.includes(b.name));
+  const pool = free.length ? free : BODIES;
   return {
-    body: Math.floor(r() * BODIES.length),
+    body: BODIES.indexOf(pool[Math.floor(r() * pool.length)]),
     // Spreads blinks and bobs so a list of working bots doesn't move in step.
     delay: Math.floor(r() * 6000),
   };
@@ -55,10 +58,19 @@ const EYES: Record<Status, EyeLook> = {
   unknown: { left: "scale(0.88, 0.8)", right: "scale(0.88, 0.8)" },
 };
 
-export function Avatar({ id, status, size = 32 }: { id: string; status: Status; size?: number }) {
+export interface AvatarProps {
+  id: string;
+  status: Status;
+  size?: number;
+  /** Body picture to wear, e.g. a crew member's. Otherwise one is picked from `id`. */
+  body?: string | null;
+  avoid?: readonly string[];
+}
+
+export function Avatar({ id, status, size = 32, body: wear, avoid }: AvatarProps) {
   const small = size < 24;
-  const t = look(id);
-  const body = BODIES[t.body];
+  const t = look(id, avoid);
+  const body = BODIES.find((b) => b.name === wear) ?? BODIES[t.body];
   const cx = body.x * 32;
   const ey = body.y * 32;
   const signal = status === "working" || status === "waiting" || status === "error";

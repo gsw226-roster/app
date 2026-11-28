@@ -69,6 +69,19 @@ describe("Avatar", () => {
     }
   });
 
+  it("wears a given body, and keeps non-crew ids off the crew's bodies", () => {
+    const src = (name: string) => BODIES.find((b) => b.name === name)!.src;
+    expect(body(renderToStaticMarkup(<Avatar id="fake-a" status="idle" body="star" />))).toContain(`src="${src("star")}"`);
+    const crew = BODIES.slice(0, 12).map((b) => b.name);
+    const used = new Set(ids.map((id) => BODIES[look(id, crew).body].name));
+    for (const c of crew) expect(used.has(c), c).toBe(false);
+    expect(used.size).toBe(BODIES.length - crew.length);
+    // Same id, same pick; with no crew it picks from every body as before.
+    expect(look("fake-a", crew)).toEqual(look("fake-a", crew));
+    expect(look("fake-a", [])).toEqual(look("fake-a"));
+    expect(look("fake-a", BODIES.map((b) => b.name)).body).toBeGreaterThanOrEqual(0);
+  });
+
   it("badges only working, waiting and error", () => {
     for (const s of ["working", "waiting", "error"] as const) expect(draw("fake-b", 36, s)).toContain(`badge badge-${s}`);
     for (const s of ["done", "idle", "unknown"] as const) expect(draw("fake-b", 36, s)).not.toContain("badge");
