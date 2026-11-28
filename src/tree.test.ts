@@ -318,14 +318,14 @@ describe("leads", () => {
     expect(pickLead(rows, parents(rows, {})).s.key).toBe("t2");
   });
 
-  it("shows an archived or old lead when a member is visible, and hides projects with nothing visible", () => {
+  it("shows an archived lead when a member is visible, and hides projects with only archived sessions", () => {
     const [node] = buildTree(
       [
         host([
           s({ key: "lead", cwd: "/fake/roster", archived: true }),
           s({ key: "w", cwd: "/wt/orch-1", parent: "lead", status: "working" }),
-          s({ key: "old-lead", cwd: "/fake/quiet", updatedAt: NOW - 40 * HOUR }),
-          s({ key: "old-w", cwd: "/wt/orch-2", parent: "old-lead", archived: true }),
+          s({ key: "gone-lead", cwd: "/fake/quiet", archived: true }),
+          s({ key: "gone-w", cwd: "/wt/orch-2", parent: "gone-lead", archived: true }),
         ]),
       ],
       false,
@@ -335,6 +335,59 @@ describe("leads", () => {
     expect(node.projects[0].leadOutside).toBe(true);
     expect(node.shown).toBe(1);
     expect(attentionCounts([node])).toEqual({ waiting: 0, error: 0, working: 1 });
+  });
+
+  it("keeps an unarchived lead older than 24 hours, alone or with old members hidden", () => {
+    const nodes = buildTree(
+      [
+        host([], { id: "mac" }),
+        host(
+          [
+            s({ key: "solo", cwd: "C:\\f\\solo", updatedAt: NOW - 40 * HOUR }),
+            s({ key: "old-lead", cwd: "C:\\f\\team", updatedAt: NOW - 50 * HOUR }),
+            s({ key: "old-w", cwd: "C:\\wt\\1", parent: "old-lead", updatedAt: NOW - 50 * HOUR }),
+            s({ key: "archived-w", cwd: "C:\\wt\\2", parent: "old-lead", archived: true }),
+            s({ key: "new-w", cwd: "C:\\wt\\3", parent: "old-lead", updatedAt: NOW - 60 * HOUR, status: "working" }),
+          ],
+          { id: "windows", label: "Windows" },
+        ),
+      ],
+      false,
+      NOW,
+    );
+    const win = nodes[1];
+    expect(win.projects.map(keys)).toEqual([["old-lead", "new-w"], ["solo"]]);
+    expect(win.projects.every((p) => !p.leadOutside)).toBe(true);
+    expect(win.shown).toBe(3);
+    expect(hostCountLabel(win)).toBe("3개 표시 · Paseo 5개");
+    expect(hostCountLabel(nodes[0])).toBe("0개 표시 · Paseo 0개");
+    expect(attentionCounts(nodes)).toEqual({ waiting: 0, error: 0, working: 1 });
+  });
+
+  it("keeps an archived ancestor above an unarchived one as a lead candidate", () => {
+    const [node] = buildTree(
+      [
+        host([
+          s({ key: "top", cwd: "/f/top", archived: true }),
+          s({ key: "mid", cwd: "/wt/1", parent: "top", updatedAt: NOW - 30 * HOUR }),
+          s({ key: "leaf", cwd: "/wt/2", parent: "mid", status: "working" }),
+        ]),
+      ],
+      false,
+      NOW,
+    );
+    expect(node.projects.map(keys)).toEqual([["top", "leaf"]]);
+    expect(node.projects[0].leadOutside).toBe(true);
+  });
+
+  it("picks the lead among unarchived sessions even when only old ones are left", () => {
+    const [node] = buildTree(
+      [host([s({ key: "t", source: "local", updatedAt: NOW - 30 * HOUR }), s({ key: "p", updatedAt: NOW - 90 * HOUR }), s({ key: "arch", archived: true, crew: "lead" })])],
+      false,
+      NOW,
+    );
+    expect(node.projects.map(keys)).toEqual([["p"]]);
+    expect(node.shown).toBe(1);
   });
 
   it("orders projects by the most urgent session, members included", () => {
