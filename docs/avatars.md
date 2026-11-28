@@ -28,7 +28,7 @@ grok -p "Generate 3 separate images with your image generation tool, one generat
 | acorn | a plump round acorn: a round body in soft pastel apricot with a smooth rounded cap on top in soft pastel caramel brown and a tiny short rounded stem on the cap |
 | axolotl | a round chubby axolotl head with three soft rounded feathery gill fronds sticking out on each side, soft pastel pink body with slightly deeper rose pink gills |
 | bat | a round chubby body with two small rounded bat wings at the sides and two tiny pointed ears, soft pastel slate blue gray |
-| bean | a plump kidney bean shape lying horizontally, wider than tall, clearly curved like a classic kidney bean with a gentle inward dent along the middle of the bottom edge and a smooth rounded top, soft pastel lilac |
+| bean | a plump kidney bean shape lying horizontally, wider than tall, clearly curved like a classic kidney bean with a gentle inward dent along the middle of the bottom edge and a smooth rounded top, soft pastel lilac (지금 그림은 이전 세대. 새로 만든 것은 옅고 콩 모양이 약해 되돌렸다) |
 | bear | a round chubby head-shaped body about as wide as tall with two small round bear ears on top, soft pastel latte brown |
 | blob | a perfectly round chubby ball-shaped body, soft pastel apricot |
 | bunny | a round chubby body with two long upright rounded bunny ears, medium soft pastel lilac purple |
