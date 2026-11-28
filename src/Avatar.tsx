@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { BODIES } from "./avatars";
 import type { Status } from "./types";
 
 /** FNV-1a, so the same session id always draws the same bot. */
@@ -28,130 +29,19 @@ function rng(seed: number) {
   };
 }
 
-// Heads in a 32-unit box, all resting on y=30 so the family lines up: round, a touch wide, a touch tall.
-const HEADS = [
-  { rx: 11.5, ry: 11.5 },
-  { rx: 12.2, ry: 10.9 },
-  { rx: 11, ry: 12 },
-];
-const ACCESSORIES = [
-  "none",
-  "antenna",
-  "antennae",
-  "ears",
-  "cat",
-  "sprout",
-  "horns",
-  "headphones",
-  "stem",
-  "beanie",
-  "bow",
-  "cowlick",
-] as const;
-type Accessory = (typeof ACCESSORIES)[number];
-const COLORS = 8;
-// Every bot has the same eyes; only the status changes them.
+// Eyes in a 32-unit box over the body picture; every body has the same eyes, scaled to fit it.
 const EYE_X = 4.6;
 const EYE_W = 4;
 const EYE_H = 7;
 
-/** The traits a session id picks. Exported for tests. */
+/** The body a session id picks. Exported for tests. */
 export function look(id: string) {
   const r = rng(hash(id));
-  const pick = (n: number) => Math.floor(r() * n);
   return {
-    head: pick(HEADS.length),
-    color: pick(COLORS) + 1,
-    accessory: ACCESSORIES[pick(ACCESSORIES.length)],
+    body: Math.floor(r() * BODIES.length),
     // Spreads blinks and bobs so a list of working bots doesn't move in step.
-    delay: pick(6000),
+    delay: Math.floor(r() * 6000),
   };
-}
-
-const mirror = (d: string) => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_, x, y) => `${(32 - Number(x)).toFixed(2)} ${y}`);
-
-/** Head pieces. `back` sits behind the head, `front` over it. t is the top of the head. */
-function accessory(kind: Accessory, t: number, rx: number) {
-  const f = (n: number) => n.toFixed(2);
-  switch (kind) {
-    case "antenna":
-      return { back: <><path className="bot-wire" d={`M16 ${f(t + 1)}V${f(t - 2.8)}`} /><circle cx={16} cy={t - 4.2} r={1.7} /></> };
-    case "antennae":
-      return {
-        back: (
-          <>
-            <path className="bot-wire" d={`M12.6 ${f(t + 1.6)}L10.9 ${f(t - 2.2)}M19.4 ${f(t + 1.6)}L21.1 ${f(t - 2.2)}`} />
-            <circle cx={10.5} cy={t - 3.3} r={1.35} />
-            <circle cx={21.5} cy={t - 3.3} r={1.35} />
-          </>
-        ),
-      };
-    case "ears":
-      return { back: <><circle cx={16 - rx + 3} cy={t + 3} r={3.2} /><circle cx={16 + rx - 3} cy={t + 3} r={3.2} /></> };
-    case "cat": {
-      const d = `M6.6 ${f(t + 7)}L7.5 ${f(t - 0.4)}Q7.8 ${f(t - 1.9)} 9.1 ${f(t - 1.1)}L14 ${f(t + 2.2)}Z`;
-      return { back: <><path d={d} /><path d={mirror(d)} /></> };
-    }
-    case "sprout":
-      return {
-        back: (
-          <>
-            <path className="bot-wire" d={`M16 ${f(t + 1)}V${f(t - 2.4)}`} />
-            <path d={`M16 ${f(t - 2.4)}C15.4 ${f(t - 4.8)} 12.6 ${f(t - 5.4)} 11.4 ${f(t - 4.2)}C12.4 ${f(t - 2.4)} 14.6 ${f(t - 2)} 16 ${f(t - 2.4)}Z`} />
-            <path d={`M16 ${f(t - 2.4)}C16.6 ${f(t - 4.8)} 19.4 ${f(t - 5.4)} 20.6 ${f(t - 4.2)}C19.6 ${f(t - 2.4)} 17.4 ${f(t - 2)} 16 ${f(t - 2.4)}Z`} />
-          </>
-        ),
-      };
-    case "horns": {
-      const d = `M9.6 ${f(t + 3.4)}C8.6 ${f(t + 0.4)} 8.6 ${f(t - 1.6)} 9.4 ${f(t - 2.2)}C10.4 ${f(t - 1.4)} 12.4 ${f(t - 0.2)} 13.6 ${f(t + 1.2)}Z`;
-      return { back: <><path d={d} /><path d={mirror(d)} /></> };
-    }
-    case "headphones": {
-      const cy = t + 11;
-      return {
-        back: <path className="bot-band" d={`M${f(16 - rx - 0.4)} ${f(cy - 1)}A${f(rx + 0.4)} ${f(rx + 0.6)} 0 0 1 ${f(16 + rx + 0.4)} ${f(cy - 1)}`} />,
-        front: (
-          <>
-            <rect x={16 - rx - 1.9} y={cy - 2.6} width={3.8} height={6.4} rx={1.9} />
-            <rect x={16 + rx - 1.9} y={cy - 2.6} width={3.8} height={6.4} rx={1.9} />
-          </>
-        ),
-      };
-    }
-    case "stem":
-      return {
-        back: (
-          <>
-            <path className="bot-band" d={`M15.8 ${f(t + 1)}V${f(t - 2.4)}`} />
-            <path d={`M16.4 ${f(t - 1.6)}C17 ${f(t - 3.6)} 19.4 ${f(t - 4)} 20.6 ${f(t - 3)}C19.6 ${f(t - 1.4)} 17.6 ${f(t - 1)} 16.4 ${f(t - 1.6)}Z`} />
-          </>
-        ),
-      };
-    case "beanie":
-      return {
-        front: (
-          <>
-            <circle cx={16} cy={t - 1.4} r={1.8} />
-            <path d={`M7 ${f(t + 4)}C7 ${f(t - 1.6)} 25 ${f(t - 1.6)} 25 ${f(t + 4)}Z`} />
-            <rect x={5.9} y={t + 3} width={20.2} height={3.2} rx={1.6} />
-          </>
-        ),
-      };
-    case "bow":
-      return {
-        front: (
-          <>
-            <path d={`M21.6 ${f(t + 2.4)}L18.4 ${f(t + 0.2)}Q17.6 ${f(t + 2.4)} 18.4 ${f(t + 4.6)}Z`} />
-            <path d={`M21.6 ${f(t + 2.4)}L24.8 ${f(t + 0.2)}Q25.6 ${f(t + 2.4)} 24.8 ${f(t + 4.6)}Z`} />
-            <circle cx={21.6} cy={t + 2.4} r={1.2} />
-          </>
-        ),
-      };
-    case "cowlick":
-      return { back: <path className="bot-band" d={`M15.4 ${f(t + 1)}C14.8 ${f(t - 2.4)} 18.8 ${f(t - 3.8)} 20.2 ${f(t - 1.8)}`} /> };
-    default:
-      return {};
-  }
 }
 
 type EyeLook = { left: string; right: string; arc?: boolean };
@@ -165,17 +55,17 @@ const EYES: Record<Status, EyeLook> = {
   unknown: { left: "scale(0.88, 0.8)", right: "scale(0.88, 0.8)" },
 };
 
-export function Avatar({ id, account, status, size = 32 }: { id: string; account: string | null; status: Status; size?: number }) {
+export function Avatar({ id, status, size = 32 }: { id: string; status: Status; size?: number }) {
   const small = size < 24;
   const t = look(id);
-  const { rx, ry } = HEADS[t.head];
-  const cy = 30 - ry;
-  const ey = cy + 1.6;
+  const body = BODIES[t.body];
+  const cx = body.x * 32;
+  const ey = body.y * 32;
   const signal = status === "working" || status === "waiting" || status === "error";
-  const acc = small ? {} : accessory(t.accessory, cy - ry, rx);
   const pose = EYES[status];
+  const k = body.s;
   const eyes = small ? (
-    [-1, 1].map((s) => <rect key={s} className="bot-ink" x={16 + s * EYE_X - 1.9} y={ey - 2.5} width={3.8} height={5} rx={1.9} />)
+    [-1, 1].map((s) => <rect key={s} className="bot-ink" x={cx + s * EYE_X * k - 2.4 * k} y={ey - 3 * k} width={4.8 * k} height={6 * k} rx={2.4 * k} />)
   ) : (
     <g className="bot-eyes">
       <g className="bot-blink">
@@ -183,17 +73,17 @@ export function Avatar({ id, account, status, size = 32 }: { id: string; account
           <g key={s}>
             <rect
               className="bot-ink bot-eye"
-              x={16 + s * EYE_X - EYE_W / 2}
-              y={ey - EYE_H / 2}
-              width={EYE_W}
-              height={EYE_H}
-              rx={EYE_W / 2}
+              x={cx + s * EYE_X * k - (EYE_W * k) / 2}
+              y={ey - (EYE_H * k) / 2}
+              width={EYE_W * k}
+              height={EYE_H * k}
+              rx={(EYE_W * k) / 2}
               style={{ transform: s < 0 ? pose.left : pose.right, opacity: pose.arc ? 0 : 1 }}
             />
             <path
               className="bot-smile"
-              d={`M${16 + s * EYE_X - 2.1} ${ey + 0.8}q2.1 -3.6 4.2 0`}
-              style={{ opacity: pose.arc ? 1 : 0 }}
+              d={`M${cx + s * EYE_X * k - 2.1 * k} ${ey + 0.8 * k}q${2.1 * k} ${-3.6 * k} ${4.2 * k} 0`}
+              style={{ opacity: pose.arc ? 1 : 0, strokeWidth: 1.9 * k }}
             />
           </g>
         ))}
@@ -202,18 +92,16 @@ export function Avatar({ id, account, status, size = 32 }: { id: string; account
   );
   return (
     <span
-      className={`avatar ${small ? "avatar-sm " : ""}${accountClass(account)} is-${status}`}
-      style={{ width: size, height: size, "--bot-fill": `var(--bot-${t.color})`, "--bot-delay": `-${t.delay}ms` } as CSSProperties}
+      className={`avatar ${small ? "avatar-sm " : ""}is-${status}`}
+      style={{ width: size, height: size, "--bot-delay": `-${t.delay}ms` } as CSSProperties}
       aria-hidden="true"
     >
-      <svg viewBox={small ? "3.5 6 25 25" : "0 0 32 32"} width={size} height={size}>
-        <g className="bot" strokeWidth={small ? 1.5 : 1.25}>
-          {acc.back && <g className="bot-acc">{acc.back}</g>}
-          <ellipse className="bot-head" cx={16} cy={cy} rx={rx} ry={ry} />
-          {acc.front && <g className="bot-acc">{acc.front}</g>}
+      <span className="bot">
+        <img className="bot-body" src={body.src} alt="" width={size} height={size} draggable={false} />
+        <svg viewBox="0 0 32 32" width={size} height={size}>
           {eyes}
-        </g>
-      </svg>
+        </svg>
+      </span>
       {signal && <span className={`badge badge-${status}`} />}
     </span>
   );

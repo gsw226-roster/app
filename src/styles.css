@@ -13,15 +13,6 @@
   --st-error: #d1432f;
   --st-quiet: #9aa1ad;
   --focus: #3b82f6;
-  /* Bot faces: soft, clear hues kept clear of the green, yellow and red status colors. */
-  --bot-1: #fad7c0; /* apricot */
-  --bot-2: #f9d0dc; /* pink */
-  --bot-3: #e3d6f8; /* lilac */
-  --bot-4: #c9e6f8; /* sky */
-  --bot-5: #d2dbe8; /* slate */
-  --bot-6: #f4ecd9; /* cream */
-  --bot-7: #d0d8fb; /* periwinkle */
-  --bot-8: #eed2ea; /* mauve */
   --bot-ink: #26232f;
   /* Status colors for text; the --st-* colors are for marks and too light for text on paper. */
   --tx-working: #1d7a45;
@@ -72,14 +63,6 @@
     --st-waiting: #e7b33a;
     --st-error: #f06a55;
     --st-quiet: #6c7381;
-    --bot-1: #e6c1aa;
-    --bot-2: #e3bdca;
-    --bot-3: #cbc0e6;
-    --bot-4: #b3d1e7;
-    --bot-5: #bac4d5;
-    --bot-6: #ded5c3;
-    --bot-7: #bcc4ea;
-    --bot-8: #d8bed5;
     --bot-ink: #1d1a23;
     --tx-working: #4cc27c;
     --tx-waiting: #e7b33a;
@@ -640,69 +623,51 @@ button:disabled {
   }
 }
 
-/* Avatar: a small bot. The id picks its face color, head and head piece; the outline is
-   the account; the eyes, the motion and the badge are the status. */
+/* Avatar: a small round creature. The id picks its body picture; the eyes, the motion and
+   the badge are the status. */
 .avatar {
   position: relative;
   display: inline-block;
   flex: none;
   /* --row-bg is set by the row the avatar sits in. */
   --badge-cut: var(--row-bg, var(--paper));
-  --bot-trim: color-mix(in oklab, var(--bot-fill), var(--bot-ink) 24%);
-}
-
-.avatar svg {
-  display: block;
-  overflow: visible;
 }
 
 .bot {
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  fill: var(--bot-fill);
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
 }
 
-.bot-acc {
-  fill: var(--bot-trim);
-  stroke: var(--bot-trim);
+.bot-body,
+.bot svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  user-select: none;
 }
 
-.bot-wire {
-  fill: none;
-}
-
-.bot-band {
-  fill: none;
-  stroke: var(--bot-trim);
-  stroke-width: 2.2;
-}
-
-.acc-unknown .bot-head {
-  stroke-dasharray: 2.4 1.9;
+.bot svg {
+  overflow: visible;
 }
 
 .bot-ink {
-  stroke: none;
   fill: var(--bot-ink);
 }
 
 .bot-smile {
   fill: none;
   stroke: var(--bot-ink);
-  stroke-width: 1.9;
+  stroke-linecap: round;
 }
 
-.bot,
 .bot-eyes,
 .bot-blink,
 .bot-eye {
   transform-box: fill-box;
   transform-origin: center;
-}
-
-.bot {
-  transform-origin: 50% 100%;
 }
 
 /* Eyes ease from one status pose to the next. */

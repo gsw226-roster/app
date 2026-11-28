@@ -102,10 +102,10 @@ function UsageList({ accounts, now, compact }: { accounts: Account[]; now: numbe
   );
 }
 
-function SubagentRow({ s, account }: { s: Subagent; account: string | null }) {
+function SubagentRow({ s }: { s: Subagent }) {
   return (
     <li className="sub">
-      <Avatar id={s.id} account={account} status={s.status} size={18} />
+      <Avatar id={s.id} status={s.status} size={18} />
       <span className="sub-kind">{s.kind ?? "서브에이전트"}</span>
       <span className="sub-desc">{s.description ?? ""}</span>
       <span className={`status status-${s.status}`}>{statusText(s)}</span>
@@ -116,7 +116,7 @@ function SubagentRow({ s, account }: { s: Subagent; account: string | null }) {
   );
 }
 
-function Subagents({ subs, account }: { subs: Subagent[]; account: string | null }) {
+function Subagents({ subs }: { subs: Subagent[] }) {
   const [open, setOpen] = useState(false);
   const shown = open ? subs : liveSubagents(subs);
   return (
@@ -127,7 +127,7 @@ function Subagents({ subs, account }: { subs: Subagent[]; account: string | null
       {shown.length > 0 && (
         <ul className="sub-list">
           {shown.map((x) => (
-            <SubagentRow key={x.id} s={x} account={account} />
+            <SubagentRow key={x.id} s={x} />
           ))}
         </ul>
       )}
@@ -155,7 +155,7 @@ function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accoun
   const pending = s.pendingPermissions > 0 ? ` ${s.pendingPermissions}건` : "";
   return (
     <li className={`srow is-${s.status} ${s.archived ? "is-archived" : ""}`}>
-      <Avatar id={s.sessionId ?? s.key} account={s.account} status={s.status} size={36} />
+      <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} />
       <div className="srow-body">
         <div className="srow-line">
           <span className={`srow-title ${title.named ? "" : "is-unnamed"}`} title={title.text}>
@@ -197,7 +197,7 @@ function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accoun
           {note}
         </div>
       )}
-      {s.subagents.length > 0 && <Subagents subs={s.subagents} account={s.account} />}
+      {s.subagents.length > 0 && <Subagents subs={s.subagents} />}
     </li>
   );
 }
