@@ -1314,3 +1314,11 @@ input[type="number"] {
   padding: 0 var(--s2);
   font-size: var(--t-small);
 }
+
+/* The org chart button makes the top bar too wide for a narrow window; let it wrap there. */
+@media (max-width: 640px) {
+  .top {
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s2);
+  }
+}
