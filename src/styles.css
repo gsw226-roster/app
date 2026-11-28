@@ -13,7 +13,6 @@
   --st-error: #d1432f;
   --st-quiet: #9aa1ad;
   --focus: #3b82f6;
-  --avatar-tile: var(--paper);
   --avatar-ink: color-mix(in srgb, var(--ink) 58%, var(--paper));
 
   --s1: 4px;
@@ -442,15 +441,17 @@ button:disabled {
   position: relative;
   display: inline-block;
   flex: none;
-  --badge-cut: var(--panel);
+  /* --row-bg is set by the row the avatar sits in. */
+  --badge-cut: var(--row-bg, var(--paper));
 }
 
 .avatar svg {
   display: block;
 }
 
+/* Transparent, so the tile never floats as its own square on a tinted row. */
 .avatar-tile {
-  fill: var(--avatar-tile);
+  fill: none;
   stroke: currentColor;
 }
 
