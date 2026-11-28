@@ -178,6 +178,16 @@ pub struct LsItem {
     pub status: String,
     #[serde(default)]
     pub cwd: String,
+    /// An object of strings in Paseo 0.18 (`--label crew=frontend` gives `{"crew":"frontend"}`).
+    /// Kept loose so another shape never drops the agent.
+    #[serde(default)]
+    pub labels: Option<serde_json::Value>,
+}
+
+impl LsItem {
+    pub fn label(&self, key: &str) -> Option<String> {
+        self.labels.as_ref()?.get(key)?.as_str().map(str::to_string)
+    }
 }
 
 /// Skips entries that do not parse instead of failing the whole list.
@@ -289,13 +299,16 @@ mod tests {
         let j = r#"[
           {"id":"a1","shortId":"a1","name":"n","provider":"claude-work/claude-opus-5-5","status":"running","cwd":"~/p","created":"1 days ago","labels":{},"extra":1},
           {"id":"a2","provider":"opencode/x","status":"closed","cwd":"C:\\Users\\U\\p"},
-          {"id":"a3","provider":"claude","status":"error","cwd":"C:\\Users\\U\\p"},
+          {"id":"a3","provider":"claude","status":"error","cwd":"C:\\Users\\U\\p","labels":{"crew":"frontend","orch":"x"}},
+          {"id":"a4","provider":"claude","labels":["odd"]},
           {"broken":true}
         ]"#;
         let items = parse_ls(j).unwrap();
-        assert_eq!(items.len(), 3);
+        assert_eq!(items.len(), 4, "an unexpected labels shape keeps the agent");
         let claude: Vec<_> = items.iter().filter(|i| is_claude(&i.provider)).map(|i| i.id.as_str()).collect();
-        assert_eq!(claude, ["a1", "a3"]);
+        assert_eq!(claude, ["a1", "a3", "a4"]);
+        let crew: Vec<_> = items.iter().map(|i| i.label("crew")).collect();
+        assert_eq!(crew, [None, None, Some("frontend".into()), None]);
         assert_eq!(provider_base("claude-work/claude-opus-5-5"), "claude-work");
         assert!(parse_ls("not json").is_err());
         assert!(!is_claude("claudex"));

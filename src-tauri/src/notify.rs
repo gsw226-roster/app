@@ -117,6 +117,7 @@ mod tests {
             archived: false,
             pending_permissions: 0,
             subagents: vec![],
+            crew: None,
         }
     }
 
@@ -135,6 +136,7 @@ mod tests {
             }],
             taken_at: 0,
             synced: vec![],
+            crew: vec![],
         }
     }
 
