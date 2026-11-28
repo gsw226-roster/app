@@ -259,6 +259,9 @@ pub fn run() {
     // tauri.conf.json) and shown here otherwise, so it never flashes.
     let hidden = std::env::args().any(|a| a == autostart::HIDDEN_ARG);
     let app = tauri::Builder::default()
+        // Registered first: a second launch (by hand while login start already runs it) only
+        // brings the running window forward, so two copies never collect and sync at once.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_notification::init())
         .manage(shared)
         .setup(move |app| {

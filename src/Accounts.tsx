@@ -83,7 +83,7 @@ export function AccountsView({ accounts, plan, busy, onPreview, onConfirm, onCan
       </fieldset>
       <fieldset>
         <legend>계정 추가</legend>
-        <p className="hint">~/.claude-이름 폴더를 만들고 공유 항목만 main에 링크합니다. 로그인은 Claude에서 직접 합니다.</p>
+        <p className="hint">~/.claude-이름 폴더를 만들고 공유 항목을 main 폴더와 이어 둡니다. 무엇을 링크하고 복사하는지는 미리보기에서 보여 드립니다. 로그인은 Claude에서 직접 합니다.</p>
         <div className="row">
           <input type="text" aria-label="새 계정 이름" placeholder="이름 (예: side)" value={name} onChange={(e) => setName(e.target.value.trim())} />
           <button type="button" onClick={() => onPreview({ kind: "addAccount", name })} disabled={busy || !!plan || !name}>
