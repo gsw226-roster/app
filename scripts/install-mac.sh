@@ -23,5 +23,6 @@ pkill -f "$APP/Contents/MacOS/roster" || true
 while pgrep -f "$APP/Contents/MacOS/roster" >/dev/null; do sleep 0.2; done
 rm -rf "$APP"
 ditto src-tauri/target/release/bundle/macos/roster.app "$APP"
-open "$APP"
+# LaunchServices can still refuse (-600) for a moment after the old process exits.
+for i in 1 2 3 4 5; do open "$APP" && break; sleep 2; done
 echo "설치했습니다: $APP"
