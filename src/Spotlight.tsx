@@ -1,6 +1,6 @@
 import { Avatar } from "./Avatar";
 import { findCrew } from "./Crew";
-import { seatBody } from "./OrgChart";
+import { seatLook } from "./OrgChart";
 import { foldSummary, rowKey } from "./fold";
 import { agoLabel, sessionTitle, statusText } from "./tree";
 import type { Spot } from "./tree";
@@ -45,7 +45,7 @@ export function Spotlight({ spots, crew, now, hosts }: SpotlightProps) {
           return (
             <li key={key}>
               <button type="button" className={`spot-card is-${top.s.status}`} aria-label={label} title={p.path} onClick={() => reveal(key)}>
-                <Avatar id={s.sessionId ?? s.key} status={s.status} size={96} body={seatBody(s, team, crew.members)} avoid={crew.bodies} />
+                <Avatar id={s.sessionId ?? s.key} status={s.status} size={96} {...seatLook(s, team, crew.members, crew.bodies)} />
                 <span className="spot-project">{p.label}</span>
                 <span className="spot-name">{name}</span>
                 <span className="spot-line">

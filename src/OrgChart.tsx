@@ -6,9 +6,13 @@ import { sessionTitle, statusText, subagentSummary } from "./tree";
 import type { HostNode, Row } from "./tree";
 import type { CrewMember, Session } from "./types";
 
-/** The body a session wears: its crew member's, or the lead's on the lead seat; otherwise picked from its id. */
-export function seatBody(s: Session, lead: boolean, members: CrewMember[]): string | undefined {
-  return findCrew(members, s.crew)?.avatar ?? (lead ? findCrew(members, "lead")?.avatar : undefined);
+/** What a session wears, as Avatar props. A crew member keeps its own body. A lead (on the lead seat, or run as
+ * `lead`) picks from every body by its id, so leads look different from each other; any other session picks from
+ * the bodies no crew member wears (`worn`). */
+export function seatLook(s: Session, lead: boolean, members: CrewMember[], worn: readonly string[]): { body?: string; avoid: readonly string[] } {
+  const m = findCrew(members, s.crew);
+  if (m && m.id !== "lead") return { body: m.avatar, avoid: worn };
+  return { avoid: lead || m ? [] : worn };
 }
 
 interface Size {
@@ -75,7 +79,7 @@ function Seat({ row, lead, shownOn, members, bodies, open, onToggle, children = 
   const expanded = open.has(key);
   const node = (
     <div className={`oc-node oc-seat is-${s.status} ${s.archived ? "is-archived" : ""}`} title={title.text}>
-      <Avatar id={s.sessionId ?? s.key} status={s.status} size={28} body={seatBody(s, lead, members)} avoid={bodies} />
+      <Avatar id={s.sessionId ?? s.key} status={s.status} size={28} {...seatLook(s, lead, members, bodies)} />
       <div className="oc-text">
         <div className="oc-line">
           {lead && <span className="srow-lead">팀장</span>}

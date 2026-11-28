@@ -4,7 +4,7 @@ import { Avatar, accountClass } from "./Avatar";
 import { Settings } from "./Settings";
 import { Accounts } from "./Accounts";
 import { Crew, crewLabel, findCrew } from "./Crew";
-import { OrgChart, seatBody } from "./OrgChart";
+import { OrgChart, seatLook } from "./OrgChart";
 import { Spotlight, leadAnchor } from "./Spotlight";
 import {
   agoLabel,
@@ -184,8 +184,6 @@ function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now, sub
   const id8 = (s.sessionId ?? s.key).slice(0, 8);
   const pending = s.pendingPermissions > 0 ? ` ${s.pendingPermissions}건` : "";
   const member = findCrew(crew.members, s.crew);
-  // The lead seat wears the lead's body unless the session ran as another crew member.
-  const body = seatBody(s, place === "lead", crew.members);
   return (
     <li
       className={`srow is-${place} is-${s.status} ${s.archived ? "is-archived" : ""}`}
@@ -193,7 +191,7 @@ function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now, sub
       id={place === "member" ? undefined : leadAnchor(rowKey({ s, host }))}
       tabIndex={place === "member" ? undefined : -1}
     >
-      <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} body={body} avoid={crew.bodies} />
+      <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} {...seatLook(s, place === "lead", crew.members, crew.bodies)} />
       <div className="srow-body">
         <div className="srow-line">
           {members ? (

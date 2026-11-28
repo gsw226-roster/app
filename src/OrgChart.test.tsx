@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { OrgChartView, bestColumns, fitScale, seatBody } from "./OrgChart";
+import { OrgChartView, bestColumns, fitScale, seatLook } from "./OrgChart";
 import { buildTree } from "./tree";
 import type { HostNode } from "./tree";
 import type { CrewMember, Host, Session, Subagent } from "./types";
@@ -172,10 +172,15 @@ describe("org chart", () => {
     expect(draw([])).toContain("표시할 컴퓨터가 없습니다");
   });
 
-  it("puts the lead body on the lead seat unless the session ran as someone else", () => {
-    expect(seatBody(s({}), true, crew)).toBe("acorn");
-    expect(seatBody(s({ crew: "frontend" }), true, crew)).toBe("star");
-    expect(seatBody(s({}), false, crew)).toBeUndefined();
+  it("lets a lead wear any body, and keeps other crew members and sessions as they were", () => {
+    const worn = crew.map((m) => m.avatar);
+    // A lead picks from every body by its id, whether it sits on the lead seat or ran as `lead`.
+    expect(seatLook(s({}), true, crew, worn)).toEqual({ avoid: [] });
+    expect(seatLook(s({ crew: "lead" }), false, crew, worn)).toEqual({ avoid: [] });
+    // Another crew member keeps its own body, even on the lead seat.
+    expect(seatLook(s({ crew: "frontend" }), true, crew, worn)).toEqual({ body: "star", avoid: worn });
+    // Other sessions stay off the bodies crew members wear.
+    expect(seatLook(s({}), false, crew, worn)).toEqual({ avoid: worn });
   });
 });
 
