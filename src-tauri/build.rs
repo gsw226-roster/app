@@ -21,5 +21,8 @@ fn embed_crew() {
 
 fn main() {
     embed_crew();
+    // The icons are compiled into the binary (tray icon, Windows exe resource); without this a
+    // changed icon file alone does not rebuild them.
+    println!("cargo:rerun-if-changed=icons");
     tauri_build::build()
 }
