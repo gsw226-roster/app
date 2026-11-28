@@ -21,7 +21,8 @@ import {
   subagentSummary,
   syncLabel,
 } from "./tree";
-import type { Account, CrewMember, Host, Session, Snapshot, Subagent, UsageWindow } from "./types";
+import type { Row } from "./tree";
+import type { Account, CrewMember, Snapshot, Subagent, UsageWindow } from "./types";
 
 const POLL_MS = 2000;
 
@@ -145,7 +146,18 @@ function Subagents({ subs, crew }: { subs: Subagent[]; crew: CrewInfo }) {
   );
 }
 
-function SessionRow({ host, s, accounts, crew, now }: { host: Host; s: Session; accounts: Account[]; crew: CrewInfo; now: number }) {
+interface SessionRowProps {
+  row: Row;
+  /** Lead of its project, a member listed under the lead, or the project's only session (no lead mark). */
+  place: "lead" | "member" | "solo";
+  /** Host the project is shown under; a row running elsewhere names its own host. */
+  shownOn: string;
+  accounts: Account[];
+  crew: CrewInfo;
+  now: number;
+}
+
+function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now }: SessionRowProps) {
   const [note, setNote] = useState<string | null>(null);
   const flash = (m: string) => {
     setNote(m);
@@ -164,11 +176,14 @@ function SessionRow({ host, s, accounts, crew, now }: { host: Host; s: Session; 
   const id8 = (s.sessionId ?? s.key).slice(0, 8);
   const pending = s.pendingPermissions > 0 ? ` ${s.pendingPermissions}건` : "";
   const member = findCrew(crew.members, s.crew);
+  // The lead seat wears the lead's body unless the session ran as another crew member.
+  const body = member?.avatar ?? (place === "lead" ? findCrew(crew.members, "lead")?.avatar : undefined);
   return (
-    <li className={`srow is-${s.status} ${s.archived ? "is-archived" : ""}`}>
-      <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} body={member?.avatar} avoid={crew.bodies} />
+    <li className={`srow is-${place} is-${s.status} ${s.archived ? "is-archived" : ""}`}>
+      <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} body={body} avoid={crew.bodies} />
       <div className="srow-body">
         <div className="srow-line">
+          {place === "lead" && <span className="srow-lead">팀장</span>}
           <span className={`srow-title ${title.named ? "" : "is-unnamed"}`} title={title.text}>
             {title.text}
           </span>
@@ -186,6 +201,7 @@ function SessionRow({ host, s, accounts, crew, now }: { host: Host; s: Session; 
           )}
           {title.named && s.task && <span className="srow-task">{s.task}</span>}
           {!title.named && <span className="srow-id">{id8}</span>}
+          {host.id !== shownOn && <span className="srow-tag">{host.label}</span>}
           {s.source === "local" && <span className="srow-tag">터미널</span>}
           {s.archived && <span className="srow-tag">보관됨</span>}
         </div>
@@ -275,7 +291,7 @@ export default function App() {
       <main className="tree">
         {!snap && <p className="empty">세션을 불러오는 중입니다.</p>}
         {tree.map((node) => {
-          const { host, folders } = node;
+          const { host, projects } = node;
           const synced = snap?.synced.find((x) => x.hostId === host.id);
           const home = host.local ? localHome : homeDir(synced?.accounts ?? []);
           return (
@@ -296,9 +312,10 @@ export default function App() {
                 )}
               </h2>
               {synced && <UsageList accounts={synced.accounts} now={now} compact />}
-              {host.connected && folders.length === 0 && <p className="empty">최근 24시간 안에 활동한 세션이 없습니다. 보관 포함을 켜면 전체를 봅니다.</p>}
-              {folders.map((f) => {
+              {host.connected && node.shown === 0 && projects.length === 0 && <p className="empty">최근 24시간 안에 활동한 세션이 없습니다. 보관 포함을 켜면 전체를 봅니다.</p>}
+              {projects.map((f) => {
                 const parent = parentLabel(f.path, home);
+                const rowProps = { shownOn: host.id, accounts: snap?.accounts ?? [], crew, now };
                 return (
                   <div key={f.path} className="folder">
                     <h3 className="folder-head" title={f.path}>
@@ -310,8 +327,9 @@ export default function App() {
                       )}
                     </h3>
                     <ul className="sessions">
-                      {f.sessions.map((s) => (
-                        <SessionRow key={s.key} host={host} s={s} accounts={snap?.accounts ?? []} crew={crew} now={now} />
+                      <SessionRow key={`${f.lead.host.id}:${f.lead.s.key}`} row={f.lead} place={f.members.length ? "lead" : "solo"} {...rowProps} />
+                      {f.members.map((r) => (
+                        <SessionRow key={`${r.host.id}:${r.s.key}`} row={r} place="member" {...rowProps} />
                       ))}
                     </ul>
                   </div>

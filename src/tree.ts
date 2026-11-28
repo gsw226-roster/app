@@ -2,15 +2,26 @@ import type { Account, Host, Session, Status, Subagent, UsageWindow } from "./ty
 
 export const RECENT_MS = 24 * 60 * 60 * 1000;
 
-export interface Folder {
+/** A session with the host it runs on, which can differ from the host whose project shows it. */
+export interface Row {
+  s: Session;
+  host: Host;
+}
+
+export interface Project {
   path: string;
   label: string;
-  sessions: Session[];
+  lead: Row;
+  /** The lead is outside the default view and is shown only because members are. */
+  leadOutside: boolean;
+  /** The project's other shown sessions, in session order. */
+  members: Row[];
 }
 
 export interface HostNode {
   host: Host;
-  folders: Folder[];
+  projects: Project[];
+  /** Shown sessions running on this host, wherever their project is. */
   shown: number;
   /** Paseo agents, comparable with `paseo ls -a -g`. */
   paseo: number;
@@ -46,31 +57,98 @@ export function bySessionOrder(a: Session, b: Session): number {
   return rank(a) - rank(b) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
 }
 
-export function buildTree(hosts: Host[], showArchived: boolean, now: number): HostNode[] {
-  return hosts.map((host) => {
-    const visible = host.sessions.filter((s) => isVisible(s, showArchived, now));
-    const byPath = new Map<string, Session[]>();
-    for (const s of visible) {
-      const list = byPath.get(s.cwd) ?? [];
-      list.push(s);
-      byPath.set(s.cwd, list);
+/** Each row's parent within the snapshot. Parents not in the snapshot count as none; a cycle is cut at its smallest key. */
+function linkParents(rows: Row[]): Map<Row, Row | null> {
+  const byKey = new Map<string, Row>();
+  for (const r of rows) if (!byKey.has(r.s.key)) byKey.set(r.s.key, r);
+  const parent = new Map<Row, Row | null>();
+  for (const r of rows) {
+    const p = r.s.parent ? byKey.get(r.s.parent) : undefined;
+    parent.set(r, p && p !== r ? p : null);
+  }
+  for (const r of rows) {
+    const seen: Row[] = [];
+    let x: Row | null = r;
+    while (x && !seen.includes(x)) {
+      seen.push(x);
+      x = parent.get(x) ?? null;
     }
-    const folders = [...byPath.entries()].map(([path, sessions]) => ({
-      path,
-      label: folderLabel(path),
-      sessions: sessions.sort(bySessionOrder),
-    }));
-    // Sessions are sorted, so the first one carries the folder's rank and latest activity.
-    folders.sort((a, b) => bySessionOrder(a.sessions[0], b.sessions[0]));
+    if (x) {
+      const cycle = seen.slice(seen.indexOf(x));
+      parent.set(cycle.reduce((a, b) => (b.s.key < a.s.key ? b : a)), null);
+    }
+  }
+  return parent;
+}
+
+const recency = (r: Row) => r.s.updatedAt ?? 0;
+
+/** The project's lead: (1) crew `lead`, (2) most children, (3) a root Paseo agent, (4) anything else.
+ * Ties go to a session without a parent, so a chain's top wins, then to recent activity. */
+export function pickLead(rows: Row[], parent: Map<Row, Row | null>): Row {
+  const kids = new Map<Row, number>();
+  for (const r of rows) {
+    const p = parent.get(r);
+    if (p) kids.set(p, (kids.get(p) ?? 0) + 1);
+  }
+  const tier = (r: Row) => (r.s.crew === "lead" ? 0 : kids.has(r) ? 1 : !parent.get(r) && r.s.source === "paseo" ? 2 : 3);
+  return [...rows].sort(
+    (a, b) =>
+      tier(a) - tier(b) ||
+      (kids.get(b) ?? 0) - (kids.get(a) ?? 0) ||
+      Number(!!parent.get(a)) - Number(!!parent.get(b)) ||
+      recency(b) - recency(a) ||
+      (a.s.key < b.s.key ? -1 : a.s.key > b.s.key ? 1 : 0),
+  )[0];
+}
+
+/** Rows of a project that pass the default view, for ordering and the top bar counts. */
+function shownRows(p: Project): Row[] {
+  return p.leadOutside ? p.members : [p.lead, ...p.members];
+}
+
+const byRowOrder = (a: Row, b: Row) => bySessionOrder(a.s, b.s);
+
+/** Host -> project -> lead -> members. A session with a parent belongs to its top ancestor's project, on that ancestor's host. */
+export function buildTree(hosts: Host[], showArchived: boolean, now: number): HostNode[] {
+  const rows = hosts.flatMap((host) => host.sessions.map((s) => ({ s, host })));
+  const parent = linkParents(rows);
+  const groups = new Map<Host, Map<string, Row[]>>(hosts.map((h) => [h, new Map()]));
+  for (const r of rows) {
+    let root = r;
+    for (let p = parent.get(root); p; p = parent.get(root)) root = p;
+    const byPath = groups.get(root.host)!;
+    const list = byPath.get(root.s.cwd) ?? [];
+    list.push(r);
+    byPath.set(root.s.cwd, list);
+  }
+  return hosts.map((host) => {
+    const projects: Project[] = [];
+    for (const [path, list] of groups.get(host)!) {
+      const visible = list.filter((r) => isVisible(r.s, showArchived, now));
+      if (visible.length === 0) continue;
+      // Candidates for lead: shown sessions and the ancestors that tie them together.
+      const keep = new Set<Row>();
+      for (const v of visible) for (let x: Row | null = v; x && !keep.has(x); x = parent.get(x) ?? null) keep.add(x);
+      const lead = pickLead(
+        list.filter((r) => keep.has(r)),
+        parent,
+      );
+      const members = visible.filter((r) => r !== lead).sort(byRowOrder);
+      projects.push({ path, label: folderLabel(path), lead, leadOutside: !visible.includes(lead), members });
+    }
+    const first = (p: Project) => [...shownRows(p)].sort(byRowOrder)[0];
+    projects.sort((a, b) => byRowOrder(first(a), first(b)));
+    const shown = host.sessions.filter((s) => isVisible(s, showArchived, now)).length;
     const paseo = host.sessions.filter((s) => s.source === "paseo").length;
-    return { host, folders, shown: visible.length, paseo, terminal: host.sessions.length - paseo };
+    return { host, projects, shown, paseo, terminal: host.sessions.length - paseo };
   });
 }
 
 /** Top bar counts of shown sessions that are waiting for the user, failed, or working. */
 export function attentionCounts(nodes: HostNode[]): { waiting: number; error: number; working: number } {
-  const all = nodes.flatMap((n) => n.folders.flatMap((f) => f.sessions));
-  const count = (st: Status) => all.filter((s) => s.status === st).length;
+  const all = nodes.flatMap((n) => n.projects.flatMap(shownRows));
+  const count = (st: Status) => all.filter((r) => r.s.status === st).length;
   return { waiting: count("waiting"), error: count("error"), working: count("working") };
 }
 
