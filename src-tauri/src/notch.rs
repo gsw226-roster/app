@@ -5,19 +5,28 @@
 //!   0..=3). `0, 0` hides the window. `null` means no window (no notch screen, setting off, or
 //!   not macOS).
 //! - `notch_set_panel_height { height }` → nothing. Wanted panel height in points; clamped to
-//!   0..=60% of the screen height. Used while expanded.
+//!   0..=60% of the screen height. The window is this much taller while open (or closing).
 //! - `open_main` → nothing. Shows the roster window (same as the tray "열기").
 //! - Opening a session in Paseo reuses `open_agent { hostId, agentId }`.
 //! - Event `notch-layout` with `Layout`, sent to the notch window whenever the layout changes
 //!   (expanded or collapsed, slot counts, panel height, screen change).
 //!
-//! `Layout` (camelCase JSON, all lengths in CSS px = points, x measured from the window's left):
-//! `expanded`, `windowWidth`, `windowHeight`, `barHeight` (strip height = menu bar height at the
-//! notch), `notchX`, `notchWidth`, `stripX`, `stripWidth`, `slotWidth` (one avatar slot),
-//! `sidePad` (extra strip beyond the outer slot on a side with slots), `left`, `right` (slots),
-//! `panelX`, `panelWidth` (360), `panelHeight` (below the strip, 0 when collapsed).
-//! Collapsed, the window is exactly the strip (`stripX` 0), so it never takes menu bar clicks
-//! outside it. A side's strip width is `slots * slotWidth + sidePad`, or 0 without slots.
+//! `Layout` (camelCase JSON, all lengths in CSS px = points). x is measured from the left of the
+//! *open* frame (strip and panel together, `frameWidth` wide), whatever frame the window has now:
+//! `expanded`, `frameWidth`, `barHeight` (strip height = menu bar height at the notch), `notchX`,
+//! `notchWidth`, `stripX`, `stripWidth`, `slotWidth` (one avatar slot), `sidePad` (extra strip
+//! beyond the outer slot on a side with slots), `left`, `right` (slots), `panelX`, `panelWidth`
+//! (`PANEL_WIDTH`, same as `PANEL_WIDTH` in Notch.tsx), `panelHeight` (below the strip, sent
+//! even while collapsed).
+//! The window is either the open frame (`frameWidth` x `barHeight + panelHeight`) or exactly the
+//! strip, so collapsed it never takes menu bar clicks outside the strip. The front end tells the
+//! two apart by its viewport width (open frame = `frameWidth`, strip = `stripWidth`). A side's
+//! strip width is `slots * slotWidth + sidePad`, or 0 without slots.
+//!
+//! Motion: on expand the window grows first, then the event says `expanded: true` and the front
+//! end grows the island inside it. On collapse the event says `expanded: false` at once and the
+//! window keeps the open frame for `SHRINK_MS` while the front end shrinks the island, then
+//! becomes the strip. Expanding again within that time keeps the open frame.
 //!
 //! Hover is read here from the cursor position, not from web view events (unreliable in a
 //! window that never takes focus): 0.2 s over the strip expands, 0.3 s outside both strip and
@@ -30,10 +39,12 @@ use tauri::{AppHandle, Manager};
 
 pub const SLOT_WIDTH: f64 = 26.0;
 pub const SIDE_PAD: f64 = 10.0;
-pub const PANEL_WIDTH: f64 = 360.0;
+pub const PANEL_WIDTH: f64 = 400.0;
 pub const MAX_SIDE_SLOTS: u32 = 3;
 pub const EXPAND_MS: u64 = 200;
 pub const COLLAPSE_MS: u64 = 300;
+/// Longer than the front end's closing motion (250 ms), so the window never cuts the island.
+pub const SHRINK_MS: u64 = 280;
 pub const EVENT: &str = "notch-layout";
 
 /// Cocoa screen coordinates: points, origin at the bottom left of the primary screen.
@@ -73,8 +84,7 @@ pub fn notch_from(screen: Rect, inset_top: f64, left_width: f64, right_width: f6
 #[serde(rename_all = "camelCase")]
 pub struct Layout {
     pub expanded: bool,
-    pub window_width: f64,
-    pub window_height: f64,
+    pub frame_width: f64,
     pub bar_height: f64,
     pub notch_x: f64,
     pub notch_width: f64,
@@ -89,25 +99,22 @@ pub struct Layout {
     pub panel_height: f64,
 }
 
-/// Window frame and the layout inside it.
-pub fn layout(n: &Notch, left: u32, right: u32, expanded: bool, panel_height: f64) -> (Rect, Layout) {
+/// Window frame (the open frame when `open`, else the strip) and the layout inside it.
+pub fn layout(n: &Notch, left: u32, right: u32, expanded: bool, open: bool, panel_height: f64) -> (Rect, Layout) {
     let side = |slots: u32| if slots == 0 { 0.0 } else { slots as f64 * SLOT_WIDTH + SIDE_PAD };
     let strip = Rect { x: n.left - side(left), y: 0.0, w: side(left) + (n.right - n.left) + side(right), h: n.bar };
     let center = (n.left + n.right) / 2.0;
-    let panel_height = if expanded { panel_height } else { 0.0 };
-    let (x, w) = if expanded {
-        let x = strip.x.min(center - PANEL_WIDTH / 2.0);
-        (x, (strip.x + strip.w).max(center + PANEL_WIDTH / 2.0) - x)
-    } else {
-        (strip.x, strip.w)
-    };
-    let h = n.bar + panel_height;
+    let x = strip.x.min(center - PANEL_WIDTH / 2.0);
+    let w = (strip.x + strip.w).max(center + PANEL_WIDTH / 2.0) - x;
     let top = n.screen.y + n.screen.h;
-    let frame = Rect { x, y: top - h, w, h };
+    let frame = if open {
+        Rect { x, y: top - n.bar - panel_height, w, h: n.bar + panel_height }
+    } else {
+        Rect { x: strip.x, y: top - n.bar, w: strip.w, h: n.bar }
+    };
     let l = Layout {
         expanded,
-        window_width: w,
-        window_height: h,
+        frame_width: w,
         bar_height: n.bar,
         notch_x: n.left - x,
         notch_width: n.right - n.left,
@@ -124,13 +131,13 @@ pub fn layout(n: &Notch, left: u32, right: u32, expanded: bool, panel_height: f6
     (frame, l)
 }
 
-/// Is the cursor over the strip, and over the strip or the panel.
-pub fn hit(frame: Rect, l: &Layout, x: f64, y: f64) -> (bool, bool) {
-    let top = frame.y + frame.h;
-    let strip = Rect { x: frame.x + l.strip_x, y: top - l.bar_height, w: l.strip_width, h: l.bar_height };
-    let panel = Rect { x: frame.x + l.panel_x, y: frame.y, w: l.panel_width, h: l.panel_height };
+/// Is the cursor over the strip, and over the strip or the (expanded) panel.
+pub fn hit(n: &Notch, l: &Layout, x: f64, y: f64) -> (bool, bool) {
+    let (left, top) = (n.left - l.notch_x, n.screen.y + n.screen.h);
+    let strip = Rect { x: left + l.strip_x, y: top - l.bar_height, w: l.strip_width, h: l.bar_height };
+    let panel = Rect { x: left + l.panel_x, y: top - l.bar_height - l.panel_height, w: l.panel_width, h: l.panel_height };
     let over_strip = strip.contains(x, y);
-    (over_strip, over_strip || (l.panel_height > 0.0 && panel.contains(x, y)))
+    (over_strip, over_strip || (l.expanded && panel.contains(x, y)))
 }
 
 /// Expand after `EXPAND_MS` over the strip; collapse after `COLLAPSE_MS` outside strip and panel.
@@ -166,6 +173,8 @@ pub struct State {
     pub enabled: bool,
     pub notch: Option<Notch>,
     pub hover: Hover,
+    /// While collapsing: when the window may shrink to the strip.
+    pub shrink_at: Option<u64>,
     /// What the window was last set to, so unchanged ticks touch nothing.
     pub applied: Option<(Rect, Layout)>,
 }
@@ -188,17 +197,31 @@ impl State {
             return None;
         }
         let n = self.notch?;
-        Some(layout(&n, self.left, self.right, self.hover.expanded, self.panel_height.min(n.screen.h * 0.6)))
+        let open = self.hover.expanded || self.shrink_at.is_some();
+        Some(layout(&n, self.left, self.right, self.hover.expanded, open, self.panel_height.min(n.screen.h * 0.6)))
+    }
+
+    /// Expands or collapses; a collapse keeps the open frame for `SHRINK_MS`.
+    pub fn set_expanded(&mut self, now_ms: u64, expanded: bool) {
+        if self.hover.expanded != expanded {
+            self.hover = Hover { expanded, since: None };
+            self.shrink_at = (!expanded).then_some(now_ms + SHRINK_MS);
+        }
     }
 
     /// One cursor sample. Collapses at once when there is nothing to show.
     pub fn tick(&mut self, now_ms: u64, x: f64, y: f64) {
-        match self.target() {
-            Some((frame, l)) => {
-                let (over_strip, inside) = hit(frame, &l, x, y);
-                self.hover.step(now_ms, over_strip, inside);
+        match (self.target(), self.notch) {
+            (Some((_, l)), Some(n)) => {
+                let (over_strip, inside) = hit(&n, &l, x, y);
+                if self.hover.step(now_ms, over_strip, inside) {
+                    self.shrink_at = (!self.hover.expanded).then_some(now_ms + SHRINK_MS);
+                }
             }
-            None => self.hover = Hover::default(),
+            _ => (self.hover, self.shrink_at) = (Hover::default(), None),
+        }
+        if self.shrink_at.is_some_and(|t| now_ms >= t) {
+            self.shrink_at = None;
         }
     }
 }
@@ -320,10 +343,17 @@ mod mac {
             st.enabled = cfg.read().unwrap().notch;
             let p = NSEvent::mouseLocation();
             st.tick(crate::config::now_ms(), p.x, p.y);
-            // Debug builds only: keep the panel open for screenshots without moving the mouse.
+            // Debug builds only: keep the panel open, or open and close it every N ms, for
+            // screenshots without moving the mouse.
             #[cfg(debug_assertions)]
-            if std::env::var_os("ROSTER_NOTCH_EXPAND").is_some() && st.target().is_some() {
-                st.hover.expanded = true;
+            if st.target().is_some() {
+                let now = crate::config::now_ms();
+                if std::env::var_os("ROSTER_NOTCH_EXPAND").is_some() {
+                    st.set_expanded(now, true);
+                }
+                if let Some(ms) = std::env::var("ROSTER_NOTCH_CYCLE").ok().and_then(|v| v.parse::<u64>().ok()).filter(|&ms| ms > 0) {
+                    st.set_expanded(now, (now / ms) % 2 == 0);
+                }
             }
         }
         apply(app, s);
@@ -381,36 +411,44 @@ mod tests {
 
     #[test]
     fn collapsed_window_is_the_strip() {
-        let (f, l) = layout(&notch(), 2, 1, false, 300.0);
+        let (f, l) = layout(&notch(), 2, 1, false, false, 300.0);
         assert_eq!(l.strip_width, 2.0 * SLOT_WIDTH + SIDE_PAD + 180.0 + SLOT_WIDTH + SIDE_PAD);
         assert_eq!(f, Rect { x: 645.0 - 2.0 * SLOT_WIDTH - SIDE_PAD, y: 956.0 - 32.0, w: l.strip_width, h: 32.0 });
-        assert_eq!((l.strip_x, l.notch_x, l.notch_width, l.bar_height), (0.0, 2.0 * SLOT_WIDTH + SIDE_PAD, 180.0, 32.0));
-        assert_eq!((l.window_width, l.window_height, l.panel_height), (f.w, 32.0, 0.0));
-        let (_, one_side) = layout(&notch(), 0, 1, false, 0.0);
-        assert_eq!((one_side.notch_x, one_side.strip_width), (0.0, 180.0 + SLOT_WIDTH + SIDE_PAD));
+        let center = (645.0 + 825.0) / 2.0;
+        // x stays in open-frame coordinates, so nothing moves when the window changes.
+        assert_eq!((l.frame_width, l.strip_x), (PANEL_WIDTH, f.x - (center - PANEL_WIDTH / 2.0)));
+        assert_eq!((l.notch_x, l.notch_width, l.bar_height, l.panel_height), (645.0 - (center - 200.0), 180.0, 32.0, 300.0));
+        let (f, l) = layout(&notch(), 0, 1, false, false, 0.0);
+        assert_eq!((f.x, f.w), (645.0, 180.0 + SLOT_WIDTH + SIDE_PAD));
+        assert_eq!(l.strip_x, l.notch_x);
     }
 
     #[test]
-    fn expanded_window_adds_a_centered_panel() {
-        let (f, l) = layout(&notch(), 2, 1, true, 300.0);
+    fn open_frame_is_a_centered_panel() {
+        let (f, l) = layout(&notch(), 2, 1, true, true, 300.0);
         let center = (645.0 + 825.0) / 2.0;
-        assert_eq!((f.x, f.w), (center - 180.0, 360.0));
+        assert_eq!((f.x, f.w), (center - 200.0, 400.0));
         assert_eq!((f.y, f.h), (956.0 - 332.0, 332.0));
-        assert_eq!((l.panel_x, l.panel_width, l.panel_height), (0.0, 360.0, 300.0));
+        assert_eq!((l.frame_width, l.panel_x, l.panel_width, l.panel_height), (400.0, 0.0, 400.0, 300.0));
         assert_eq!(l.strip_x, 645.0 - 2.0 * SLOT_WIDTH - SIDE_PAD - f.x);
         assert_eq!(l.notch_x, 645.0 - f.x);
+        // Collapsing keeps the same frame while the window shrinks later.
+        let (f2, l2) = layout(&notch(), 2, 1, false, true, 300.0);
+        assert_eq!((f2, l2.strip_x, l2.expanded), (f, l.strip_x, false));
     }
 
     #[test]
     fn hit_tests_strip_and_panel() {
-        let (f, l) = layout(&notch(), 2, 1, true, 300.0);
-        assert_eq!(hit(f, &l, 700.0, 956.0), (true, true));
-        assert_eq!(hit(f, &l, 700.0, 800.0), (false, true));
-        assert_eq!(hit(f, &l, 600.0, 956.0), (true, true));
-        assert_eq!(hit(f, &l, 560.0, 940.0), (false, false), "beside the strip in the menu bar row");
-        assert_eq!(hit(f, &l, 700.0, 600.0), (false, false));
-        let (f, l) = layout(&notch(), 2, 1, false, 300.0);
-        assert_eq!(hit(f, &l, 700.0, 800.0), (false, false));
+        let n = notch();
+        let (_, l) = layout(&n, 2, 1, true, true, 300.0);
+        assert_eq!(hit(&n, &l, 700.0, 956.0), (true, true));
+        assert_eq!(hit(&n, &l, 700.0, 800.0), (false, true));
+        assert_eq!(hit(&n, &l, 600.0, 956.0), (true, true));
+        assert_eq!(hit(&n, &l, 530.0, 940.0), (false, false), "beside the strip in the menu bar row");
+        assert_eq!(hit(&n, &l, 700.0, 600.0), (false, false));
+        let (_, l) = layout(&n, 2, 1, false, true, 300.0);
+        assert_eq!(hit(&n, &l, 700.0, 800.0), (false, false), "closing: only the strip counts");
+        assert_eq!(hit(&n, &l, 600.0, 956.0), (true, true));
     }
 
     #[test]
@@ -468,5 +506,40 @@ mod tests {
         s.set_slots(0, 0);
         s.tick(260, 700.0, 950.0);
         assert!(!s.hover.expanded);
+        assert_eq!(s.shrink_at, None);
+    }
+
+    #[test]
+    fn window_shrinks_after_the_closing_motion() {
+        let mut s = State { enabled: true, notch: Some(notch()), ..Default::default() };
+        s.set_slots(2, 1);
+        s.set_panel_height(300.0);
+        s.set_expanded(0, true);
+        let open = s.target().unwrap().0;
+        assert_eq!(open.h, 332.0);
+        s.tick(1000, 100.0, 100.0);
+        s.tick(1300, 100.0, 100.0);
+        let (f, l) = s.target().unwrap();
+        assert!(!l.expanded, "the front end hears about the collapse at once");
+        assert_eq!(f, open, "but the window keeps the open frame");
+        s.tick(1300 + SHRINK_MS - 1, 100.0, 100.0);
+        assert_eq!(s.target().unwrap().0, open);
+        s.tick(1300 + SHRINK_MS, 100.0, 100.0);
+        assert_eq!(s.target().unwrap().0.h, 32.0);
+    }
+
+    #[test]
+    fn expanding_while_closing_keeps_the_open_frame() {
+        let mut s = State { enabled: true, notch: Some(notch()), ..Default::default() };
+        s.set_slots(2, 1);
+        s.set_panel_height(300.0);
+        s.set_expanded(0, true);
+        let open = s.target().unwrap().0;
+        s.set_expanded(100, false);
+        s.set_expanded(150, true);
+        assert_eq!(s.shrink_at, None);
+        s.tick(150 + SHRINK_MS, 700.0, 950.0);
+        assert_eq!(s.target().unwrap(), layout(&notch(), 2, 1, true, true, 300.0));
+        assert_eq!(s.target().unwrap().0, open);
     }
 }
