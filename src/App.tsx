@@ -21,7 +21,9 @@ import {
   subagentSummary,
   syncLabel,
 } from "./tree";
-import type { Row } from "./tree";
+import type { HostNode, Project, Row } from "./tree";
+import { FOLD_STORE, foldAll, foldSummary, pruneFold, readFold, rowKey, toggleKey } from "./fold";
+import type { Fold } from "./fold";
 import type { Account, CrewMember, Snapshot, Subagent, UsageWindow } from "./types";
 
 const POLL_MS = 2000;
@@ -127,12 +129,11 @@ function SubagentRow({ s, crew }: { s: Subagent; crew: CrewInfo }) {
   );
 }
 
-function Subagents({ subs, crew }: { subs: Subagent[]; crew: CrewInfo }) {
-  const [open, setOpen] = useState(false);
+function Subagents({ subs, crew, open, onToggle }: { subs: Subagent[]; crew: CrewInfo; open: boolean; onToggle: () => void }) {
   const shown = open ? subs : liveSubagents(subs);
   return (
     <div className="subs">
-      <button type="button" className="disclosure" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="disclosure" aria-expanded={open} onClick={onToggle}>
         {subagentSummary(subs)}
       </button>
       {shown.length > 0 && (
@@ -155,9 +156,13 @@ interface SessionRowProps {
   accounts: Account[];
   crew: CrewInfo;
   now: number;
+  subsOpen: boolean;
+  onToggleSubs: () => void;
+  /** Set on a lead with members: whether they are shown, and how to fold or open them. */
+  members?: { open: boolean; onToggle: () => void };
 }
 
-function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now }: SessionRowProps) {
+function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now, subsOpen, onToggleSubs, members }: SessionRowProps) {
   const [note, setNote] = useState<string | null>(null);
   const flash = (m: string) => {
     setNote(m);
@@ -183,7 +188,19 @@ function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now }: S
       <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} body={body} avoid={crew.bodies} />
       <div className="srow-body">
         <div className="srow-line">
-          {place === "lead" && <span className="srow-lead">팀장</span>}
+          {members ? (
+            <button
+              type="button"
+              className="disclosure srow-lead"
+              aria-expanded={members.open}
+              title={members.open ? "직원 접기" : "직원 펴기"}
+              onClick={members.onToggle}
+            >
+              팀장
+            </button>
+          ) : (
+            place === "lead" && <span className="srow-lead">팀장</span>
+          )}
           <span className={`srow-title ${title.named ? "" : "is-unnamed"}`} title={title.text}>
             {title.text}
           </span>
@@ -229,9 +246,85 @@ function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now }: S
           {note}
         </div>
       )}
-      {s.subagents.length > 0 && <Subagents subs={s.subagents} crew={crew} />}
+      {s.subagents.length > 0 && <Subagents subs={s.subagents} crew={crew} open={subsOpen} onToggle={onToggleSubs} />}
     </li>
   );
+}
+
+type RowContext = Pick<SessionRowProps, "shownOn" | "accounts" | "crew" | "now">;
+
+interface ProjectSessionsProps extends RowContext {
+  project: Project;
+  fold: Fold;
+  onToggleLead: (key: string) => void;
+  onToggleSubs: (key: string) => void;
+}
+
+/** A project's lead and members; folded members leave one summary line that opens them again. */
+export function ProjectSessions({ project: f, fold, onToggleLead, onToggleSubs, ...ctx }: ProjectSessionsProps) {
+  const leadKey = rowKey(f.lead);
+  const open = !fold.leads.includes(leadKey);
+  const toggleLead = () => onToggleLead(leadKey);
+  const row = (r: Row, place: SessionRowProps["place"]) => {
+    const key = rowKey(r);
+    return <SessionRow key={key} row={r} place={place} {...ctx} subsOpen={fold.subs.includes(key)} onToggleSubs={() => onToggleSubs(key)} />;
+  };
+  if (f.members.length === 0) return <ul className="sessions">{row(f.lead, "solo")}</ul>;
+  return (
+    <ul className="sessions">
+      <SessionRow
+        row={f.lead}
+        place="lead"
+        {...ctx}
+        subsOpen={fold.subs.includes(leadKey)}
+        onToggleSubs={() => onToggleSubs(leadKey)}
+        members={{ open, onToggle: toggleLead }}
+      />
+      {open ? (
+        f.members.map((r) => row(r, "member"))
+      ) : (
+        <li className="srow-fold">
+          <button type="button" className="fold-summary" aria-expanded={false} onClick={toggleLead}>
+            {foldSummary(f.members).map((x, i) => (
+              <span key={x.text}>
+                {i > 0 && <span aria-hidden="true"> · </span>}
+                <span className={x.status ? `status status-${x.status}` : undefined}>{x.text}</span>
+              </span>
+            ))}
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+function storedFold(): Fold {
+  try {
+    return readFold(localStorage.getItem(FOLD_STORE));
+  } catch {
+    return readFold(null);
+  }
+}
+
+/** Fold state kept across snapshot refreshes and app restarts; keys of sessions that are gone are dropped. */
+function useFold(snap: Snapshot | null) {
+  const [fold, setFold] = useState(storedFold);
+  useEffect(() => {
+    if (snap) setFold((f) => pruneFold(f, snap.hosts));
+  }, [snap]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(FOLD_STORE, JSON.stringify(fold));
+    } catch {
+      // No storage (private mode, quota): folding still works for this run.
+    }
+  }, [fold]);
+  return {
+    fold,
+    toggleLead: (k: string) => setFold((f) => ({ ...f, leads: toggleKey(f.leads, k) })),
+    toggleSubs: (k: string) => setFold((f) => ({ ...f, subs: toggleKey(f.subs, k) })),
+    setAll: (tree: HostNode[], folded: boolean) => setFold(foldAll(tree, folded)),
+  };
 }
 
 export default function App() {
@@ -246,6 +339,8 @@ export default function App() {
     return { members, bodies: members.map((m) => m.avatar) };
   }, [snap]);
   const tree = useMemo(() => buildTree(snap?.hosts ?? [], showArchived, now), [snap, showArchived, now]);
+  const { fold, toggleLead, toggleSubs, setAll } = useFold(snap);
+  const foldable = tree.some((n) => n.projects.some((p) => p.members.length || [p.lead, ...p.members].some((r) => r.s.subagents.length)));
 
   const counts = attentionCounts(tree);
   const tally = (
@@ -290,6 +385,16 @@ export default function App() {
 
       <main className="tree">
         {!snap && <p className="empty">세션을 불러오는 중입니다.</p>}
+        {foldable && (
+          <div className="tree-tools">
+            <button type="button" className="act" onClick={() => setAll(tree, false)}>
+              전체 펴기
+            </button>
+            <button type="button" className="act" onClick={() => setAll(tree, true)}>
+              전체 접기
+            </button>
+          </div>
+        )}
         {tree.map((node) => {
           const { host, projects } = node;
           const synced = snap?.synced.find((x) => x.hostId === host.id);
@@ -315,7 +420,6 @@ export default function App() {
               {host.connected && node.shown === 0 && projects.length === 0 && <p className="empty">최근 24시간 안에 활동한 세션이 없습니다. 보관 포함을 켜면 전체를 봅니다.</p>}
               {projects.map((f) => {
                 const parent = parentLabel(f.path, home);
-                const rowProps = { shownOn: host.id, accounts: snap?.accounts ?? [], crew, now };
                 return (
                   <div key={f.path} className="folder">
                     <h3 className="folder-head" title={f.path}>
@@ -326,12 +430,16 @@ export default function App() {
                         </span>
                       )}
                     </h3>
-                    <ul className="sessions">
-                      <SessionRow key={`${f.lead.host.id}:${f.lead.s.key}`} row={f.lead} place={f.members.length ? "lead" : "solo"} {...rowProps} />
-                      {f.members.map((r) => (
-                        <SessionRow key={`${r.host.id}:${r.s.key}`} row={r} place="member" {...rowProps} />
-                      ))}
-                    </ul>
+                    <ProjectSessions
+                      project={f}
+                      fold={fold}
+                      onToggleLead={toggleLead}
+                      onToggleSubs={toggleSubs}
+                      shownOn={host.id}
+                      accounts={snap?.accounts ?? []}
+                      crew={crew}
+                      now={now}
+                    />
                   </div>
                 );
               })}

@@ -309,6 +309,16 @@ button:disabled {
   padding: 0 var(--s5) var(--s5);
 }
 
+/* Quiet fold controls above the first computer; the first host keeps its usual gap below them. */
+.tree-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s1);
+  /* Text ends where the row action text ends. */
+  padding-right: var(--s3);
+  margin: var(--s3) 0 calc(-1 * var(--s4));
+}
+
 .host {
   margin-top: var(--s5);
 }
@@ -422,8 +432,29 @@ button:disabled {
   padding-left: calc(var(--s3) + var(--s5));
 }
 
-.srow:last-child {
+.srow:last-child,
+.srow-fold:last-child {
   border-bottom: 1px solid var(--line);
+}
+
+/* What is left of folded members: one quiet line at the members' indent. */
+.srow-fold {
+  border-top: 1px solid var(--line);
+}
+
+.fold-summary {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: var(--s1) var(--s3) var(--s1) calc(var(--s3) + var(--s5));
+  color: var(--muted);
+  font-size: var(--t-small);
+  text-align: left;
+}
+
+.fold-summary:hover {
+  background: var(--hover);
 }
 
 .srow:hover,
@@ -465,6 +496,12 @@ button:disabled {
   color: var(--muted);
   font-size: var(--t-meta);
   font-weight: 600;
+}
+
+.disclosure.srow-lead {
+  gap: var(--s1);
+  padding: 0;
+  font-size: var(--t-meta);
 }
 
 .srow.is-archived .srow-title {
