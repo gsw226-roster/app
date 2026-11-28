@@ -63,9 +63,11 @@ function Meter({ name, w, now }: { name: string; w: UsageWindow | null | undefin
     <div className="meter">
       <span className="meter-name">{name}</span>
       <span className={`meter-value ${w ? "" : "is-empty"} ${high ? "is-high" : ""}`}>{percentLabel(w)}</span>
-      <span className="meter-track" aria-hidden="true">
-        <span className={`meter-fill ${high ? "is-high" : ""}`} style={{ width: `${pct}%` }} />
-      </span>
+      {w && (
+        <span className="meter-track" aria-hidden="true">
+          <span className={`meter-fill ${high ? "is-high" : ""}`} style={{ width: `${pct}%` }} />
+        </span>
+      )}
       {reset && <span className="meter-reset">{reset}</span>}
     </div>
   );
@@ -76,9 +78,15 @@ function UsageRow({ a, now }: { a: Account; now: number }) {
   return (
     <li className="usage" aria-label={`${a.label} 계정 플랜 사용량`}>
       <AccountLabel account={a.label} />
-      <Meter name="5시간" w={u?.fiveHour} now={now} />
-      <Meter name="주간" w={u?.sevenDay} now={now} />
-      <span className="usage-age">{u ? agoLabel(u.updatedAt, now) : "정보 없음"}</span>
+      {!u || (!u.fiveHour && !u.sevenDay) ? (
+        <span className="usage-none">정보 없음</span>
+      ) : (
+        <>
+          <Meter name="5시간" w={u.fiveHour} now={now} />
+          <Meter name="주간" w={u.sevenDay} now={now} />
+          <span className="usage-age">{agoLabel(u.updatedAt, now)}</span>
+        </>
+      )}
     </li>
   );
 }
@@ -166,8 +174,8 @@ function SessionRow({ host, s, accounts, now }: { host: Host; s: Session; accoun
           {s.archived && <span className="srow-tag">보관됨</span>}
         </div>
       </div>
-      <div className="srow-meta">
-        <span title={s.model ?? undefined}>{s.model ? shortModel(s.model) : "모델 정보 없음"}</span>
+      <div className="srow-meta" title={s.model ?? "모델 정보 없음"}>
+        {s.model && <span>{shortModel(s.model)}</span>}
         <span>{s.updatedAt ? agoLabel(s.updatedAt, now).replace(" 기준", "") : ""}</span>
       </div>
       <div className="srow-action">
@@ -203,17 +211,27 @@ export default function App() {
   const tree = useMemo(() => buildTree(snap?.hosts ?? [], showArchived, now), [snap, showArchived, now]);
 
   const counts = attentionCounts(tree);
+  const tally = (
+    [
+      ["tally-waiting", `대기 ${counts.waiting}`, counts.waiting],
+      ["tally-error", `오류 ${counts.error}`, counts.error],
+      ["tally-working", `작업 중 ${counts.working}`, counts.working],
+    ] as const
+  ).filter((x) => x[2] > 0);
   const localHome = homeDir(snap?.accounts ?? []);
 
   return (
     <div className="app">
       <header className="top">
         <h1 className="brand">roster</h1>
-        {(counts.waiting > 0 || counts.working > 0) && (
+        {tally.length > 0 && (
           <p className="tally">
-            {counts.waiting > 0 && <span className="tally-waiting">대기 {counts.waiting}</span>}
-            {counts.waiting > 0 && counts.working > 0 && <span aria-hidden="true"> · </span>}
-            {counts.working > 0 && <span className="tally-working">작업 중 {counts.working}</span>}
+            {tally.map(([cls, text], i) => (
+              <span key={cls}>
+                {i > 0 && <span aria-hidden="true"> · </span>}
+                <span className={cls}>{text}</span>
+              </span>
+            ))}
           </p>
         )}
         <label className="toggle">

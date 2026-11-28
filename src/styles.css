@@ -148,6 +148,11 @@ button:disabled {
   font-weight: 700;
 }
 
+.tally-error {
+  color: var(--tx-error);
+  font-weight: 600;
+}
+
 .tally-working {
   color: var(--tx-working);
 }
@@ -197,7 +202,8 @@ button:disabled {
 
 .meter-name,
 .meter-reset,
-.usage-age {
+.usage-age,
+.usage-none {
   color: var(--muted);
 }
 
@@ -244,6 +250,10 @@ button:disabled {
 
 .usage-age {
   white-space: nowrap;
+}
+
+.usage-none {
+  grid-column: 2 / -1;
 }
 
 /* Another host's usage from its sync file, under its heading. */

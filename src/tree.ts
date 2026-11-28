@@ -67,13 +67,11 @@ export function buildTree(hosts: Host[], showArchived: boolean, now: number): Ho
   });
 }
 
-/** Top bar counts of shown sessions that are waiting for the user or working. */
-export function attentionCounts(nodes: HostNode[]): { waiting: number; working: number } {
+/** Top bar counts of shown sessions that are waiting for the user, failed, or working. */
+export function attentionCounts(nodes: HostNode[]): { waiting: number; error: number; working: number } {
   const all = nodes.flatMap((n) => n.folders.flatMap((f) => f.sessions));
-  return {
-    waiting: all.filter((s) => s.status === "waiting").length,
-    working: all.filter((s) => s.status === "working").length,
-  };
+  const count = (st: Status) => all.filter((s) => s.status === st).length;
+  return { waiting: count("waiting"), error: count("error"), working: count("working") };
 }
 
 /** `claude-opus-5-5` -> `opus 5.5`. Short names (`haiku`) and unknown forms stay as they are. */

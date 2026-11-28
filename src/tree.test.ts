@@ -159,17 +159,17 @@ describe("attention", () => {
     expect(node.folders.map((f) => f.label)).toEqual(["b", "a"]);
   });
 
-  it("counts shown waiting and working sessions across hosts", () => {
+  it("counts shown waiting, failed and working sessions across hosts", () => {
     const nodes = buildTree(
       [
-        host([s({ status: "waiting" }), s({ status: "working" }), s({ status: "waiting", archived: true })]),
+        host([s({ status: "waiting" }), s({ status: "working" }), s({ status: "error" }), s({ status: "waiting", archived: true })]),
         host([s({ status: "working" }), s({ status: "done" })], { id: "windows" }),
       ],
       false,
       NOW,
     );
-    expect(attentionCounts(nodes)).toEqual({ waiting: 1, working: 2 });
-    expect(attentionCounts([])).toEqual({ waiting: 0, working: 0 });
+    expect(attentionCounts(nodes)).toEqual({ waiting: 1, error: 1, working: 2 });
+    expect(attentionCounts([])).toEqual({ waiting: 0, error: 0, working: 0 });
   });
 });
 
