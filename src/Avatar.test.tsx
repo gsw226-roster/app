@@ -24,7 +24,7 @@ describe("Avatar", () => {
   });
 
   it("lists bodies that exist, with eyes inside the picture", () => {
-    expect(BODIES.length).toBeGreaterThanOrEqual(20);
+    expect(BODIES.length).toBeGreaterThanOrEqual(36);
     const pictures = Object.keys(import.meta.glob("./assets/avatars/*.png")).map((f) => f.slice(17, -4));
     expect(BODIES.map((b) => b.name).sort()).toEqual(pictures.sort());
     for (const b of BODIES) {
