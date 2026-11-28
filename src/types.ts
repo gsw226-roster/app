@@ -130,6 +130,7 @@ export interface AppConfig {
   hosts: HostConfig[];
   notify: NotifyConfig;
   sync: SyncConfig;
+  notch: boolean;
 }
 
 export interface SwapState {

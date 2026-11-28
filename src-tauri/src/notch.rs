@@ -1,0 +1,472 @@
+//! Window beside the MacBook notch (macOS only; Windows never creates it).
+//!
+//! Contract with the front end (`src/Notch.tsx`, window label `notch`, `index.html?view=notch`):
+//! - `notch_set_slots { left, right }` → `Layout | null`. Avatar slots per side (each clamped to
+//!   0..=3). `0, 0` hides the window. `null` means no window (no notch screen, setting off, or
+//!   not macOS).
+//! - `notch_set_panel_height { height }` → nothing. Wanted panel height in points; clamped to
+//!   0..=60% of the screen height. Used while expanded.
+//! - `open_main` → nothing. Shows the roster window (same as the tray "열기").
+//! - Opening a session in Paseo reuses `open_agent { hostId, agentId }`.
+//! - Event `notch-layout` with `Layout`, sent to the notch window whenever the layout changes
+//!   (expanded or collapsed, slot counts, panel height, screen change).
+//!
+//! `Layout` (camelCase JSON, all lengths in CSS px = points, x measured from the window's left):
+//! `expanded`, `windowWidth`, `windowHeight`, `barHeight` (strip height = menu bar height at the
+//! notch), `notchX`, `notchWidth`, `stripX`, `stripWidth`, `slotWidth` (one avatar slot),
+//! `sidePad` (extra strip beyond the outer slot on a side with slots), `left`, `right` (slots),
+//! `panelX`, `panelWidth` (360), `panelHeight` (below the strip, 0 when collapsed).
+//! Collapsed, the window is exactly the strip (`stripX` 0), so it never takes menu bar clicks
+//! outside it. A side's strip width is `slots * slotWidth + sidePad`, or 0 without slots.
+//!
+//! Hover is read here from the cursor position, not from web view events (unreliable in a
+//! window that never takes focus): 0.2 s over the strip expands, 0.3 s outside both strip and
+//! panel collapses.
+
+use crate::config::AppConfig;
+use serde::Serialize;
+use std::sync::{Arc, Mutex, RwLock};
+use tauri::{AppHandle, Manager};
+
+pub const SLOT_WIDTH: f64 = 26.0;
+pub const SIDE_PAD: f64 = 10.0;
+pub const PANEL_WIDTH: f64 = 360.0;
+pub const MAX_SIDE_SLOTS: u32 = 3;
+pub const EXPAND_MS: u64 = 200;
+pub const COLLAPSE_MS: u64 = 300;
+pub const EVENT: &str = "notch-layout";
+
+/// Cocoa screen coordinates: points, origin at the bottom left of the primary screen.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Rect {
+    // Inclusive: the cursor sits on the screen's top edge (y == maxY) when pushed up.
+    fn contains(&self, x: f64, y: f64) -> bool {
+        x >= self.x && x <= self.x + self.w && y >= self.y && y <= self.y + self.h
+    }
+}
+
+/// The notch on one screen: its horizontal span and the menu bar height beside it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Notch {
+    pub screen: Rect,
+    pub left: f64,
+    pub right: f64,
+    pub bar: f64,
+}
+
+/// From `NSScreen` values: `safeAreaInsets.top` and the widths of the two `auxiliaryTop*Area`
+/// rects, which are empty on screens without a notch. Only widths are used so the result does
+/// not depend on which coordinate space those rects are in.
+pub fn notch_from(screen: Rect, inset_top: f64, left_width: f64, right_width: f64) -> Option<Notch> {
+    let (left, right) = (screen.x + left_width, screen.x + screen.w - right_width);
+    (inset_top > 0.0 && left_width > 0.0 && right_width > 0.0 && right > left).then_some(Notch { screen, left, right, bar: inset_top })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Layout {
+    pub expanded: bool,
+    pub window_width: f64,
+    pub window_height: f64,
+    pub bar_height: f64,
+    pub notch_x: f64,
+    pub notch_width: f64,
+    pub strip_x: f64,
+    pub strip_width: f64,
+    pub slot_width: f64,
+    pub side_pad: f64,
+    pub left: u32,
+    pub right: u32,
+    pub panel_x: f64,
+    pub panel_width: f64,
+    pub panel_height: f64,
+}
+
+/// Window frame and the layout inside it.
+pub fn layout(n: &Notch, left: u32, right: u32, expanded: bool, panel_height: f64) -> (Rect, Layout) {
+    let side = |slots: u32| if slots == 0 { 0.0 } else { slots as f64 * SLOT_WIDTH + SIDE_PAD };
+    let strip = Rect { x: n.left - side(left), y: 0.0, w: side(left) + (n.right - n.left) + side(right), h: n.bar };
+    let center = (n.left + n.right) / 2.0;
+    let panel_height = if expanded { panel_height } else { 0.0 };
+    let (x, w) = if expanded {
+        let x = strip.x.min(center - PANEL_WIDTH / 2.0);
+        (x, (strip.x + strip.w).max(center + PANEL_WIDTH / 2.0) - x)
+    } else {
+        (strip.x, strip.w)
+    };
+    let h = n.bar + panel_height;
+    let top = n.screen.y + n.screen.h;
+    let frame = Rect { x, y: top - h, w, h };
+    let l = Layout {
+        expanded,
+        window_width: w,
+        window_height: h,
+        bar_height: n.bar,
+        notch_x: n.left - x,
+        notch_width: n.right - n.left,
+        strip_x: strip.x - x,
+        strip_width: strip.w,
+        slot_width: SLOT_WIDTH,
+        side_pad: SIDE_PAD,
+        left,
+        right,
+        panel_x: center - PANEL_WIDTH / 2.0 - x,
+        panel_width: PANEL_WIDTH,
+        panel_height,
+    };
+    (frame, l)
+}
+
+/// Is the cursor over the strip, and over the strip or the panel.
+pub fn hit(frame: Rect, l: &Layout, x: f64, y: f64) -> (bool, bool) {
+    let top = frame.y + frame.h;
+    let strip = Rect { x: frame.x + l.strip_x, y: top - l.bar_height, w: l.strip_width, h: l.bar_height };
+    let panel = Rect { x: frame.x + l.panel_x, y: frame.y, w: l.panel_width, h: l.panel_height };
+    let over_strip = strip.contains(x, y);
+    (over_strip, over_strip || (l.panel_height > 0.0 && panel.contains(x, y)))
+}
+
+/// Expand after `EXPAND_MS` over the strip; collapse after `COLLAPSE_MS` outside strip and panel.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hover {
+    pub expanded: bool,
+    since: Option<u64>,
+}
+
+impl Hover {
+    /// Returns true when `expanded` flipped.
+    pub fn step(&mut self, now_ms: u64, over_strip: bool, inside: bool) -> bool {
+        let (wants_flip, delay) = if self.expanded { (!inside, COLLAPSE_MS) } else { (over_strip, EXPAND_MS) };
+        if !wants_flip {
+            self.since = None;
+            return false;
+        }
+        let since = *self.since.get_or_insert(now_ms);
+        if now_ms.saturating_sub(since) < delay {
+            return false;
+        }
+        *self = Hover { expanded: !self.expanded, since: None };
+        true
+    }
+}
+
+/// Everything the window depends on. `target()` is what it should look like; `None` = hidden.
+#[derive(Clone, Debug, Default)]
+pub struct State {
+    pub left: u32,
+    pub right: u32,
+    pub panel_height: f64,
+    pub enabled: bool,
+    pub notch: Option<Notch>,
+    pub hover: Hover,
+    /// What the window was last set to, so unchanged ticks touch nothing.
+    pub applied: Option<(Rect, Layout)>,
+}
+
+impl State {
+    pub fn set_slots(&mut self, left: u32, right: u32) {
+        (self.left, self.right) = (left.min(MAX_SIDE_SLOTS), right.min(MAX_SIDE_SLOTS));
+    }
+
+    /// Clamped again in `target()`: the screen may change after this call.
+    pub fn set_panel_height(&mut self, h: f64) {
+        self.panel_height = if h.is_finite() { h.max(0.0) } else { 0.0 };
+        if let Some(n) = self.notch {
+            self.panel_height = self.panel_height.min(n.screen.h * 0.6);
+        }
+    }
+
+    pub fn target(&self) -> Option<(Rect, Layout)> {
+        if !self.enabled || self.left + self.right == 0 {
+            return None;
+        }
+        let n = self.notch?;
+        Some(layout(&n, self.left, self.right, self.hover.expanded, self.panel_height.min(n.screen.h * 0.6)))
+    }
+
+    /// One cursor sample. Collapses at once when there is nothing to show.
+    pub fn tick(&mut self, now_ms: u64, x: f64, y: f64) {
+        match self.target() {
+            Some((frame, l)) => {
+                let (over_strip, inside) = hit(frame, &l, x, y);
+                self.hover.step(now_ms, over_strip, inside);
+            }
+            None => self.hover = Hover::default(),
+        }
+    }
+}
+
+pub const LABEL: &str = "notch";
+
+pub struct Shared(pub Arc<Mutex<State>>);
+
+#[tauri::command]
+pub fn notch_set_slots(app: AppHandle, s: tauri::State<Shared>, left: u32, right: u32) -> Option<Layout> {
+    let target = {
+        let mut st = s.0.lock().unwrap();
+        st.set_slots(left, right);
+        st.target().map(|(_, l)| l)
+    };
+    refresh(&app, &s.0);
+    target
+}
+
+#[tauri::command]
+pub fn notch_set_panel_height(app: AppHandle, s: tauri::State<Shared>, height: f64) {
+    s.0.lock().unwrap().set_panel_height(height);
+    refresh(&app, &s.0);
+}
+
+fn refresh(app: &AppHandle, s: &Arc<Mutex<State>>) {
+    #[cfg(target_os = "macos")]
+    {
+        let (h, s) = (app.clone(), s.clone());
+        let _ = app.run_on_main_thread(move || mac::apply(&h, &s));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, s);
+}
+
+/// Manages the state (commands need it everywhere) and, on macOS, creates the window and
+/// starts the cursor and screen polling.
+pub fn start(app: &tauri::App, cfg: Arc<RwLock<AppConfig>>) -> tauri::Result<()> {
+    let state = Arc::new(Mutex::new(State { enabled: cfg.read().unwrap().notch, ..Default::default() }));
+    app.manage(Shared(state.clone()));
+    #[cfg(target_os = "macos")]
+    mac::start(app, cfg, state)?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = cfg;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::*;
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSEvent, NSMainMenuWindowLevel, NSScreen, NSWindow, NSWindowCollectionBehavior};
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+    use std::time::Duration;
+    use tauri::Emitter;
+
+    const POLL: Duration = Duration::from_millis(50);
+    /// Screens are re-read every this many polls (2 s); cheap enough, and no notification wiring.
+    const SCREEN_EVERY: u64 = 40;
+
+    fn rect(r: NSRect) -> Rect {
+        Rect { x: r.origin.x, y: r.origin.y, w: r.size.width, h: r.size.height }
+    }
+
+    fn find_notch(mtm: MainThreadMarker) -> Option<Notch> {
+        let screens = NSScreen::screens(mtm);
+        (0..screens.count()).find_map(|i| {
+            let sc = screens.objectAtIndex(i);
+            notch_from(rect(sc.frame()), sc.safeAreaInsets().top, sc.auxiliaryTopLeftArea().size.width, sc.auxiliaryTopRightArea().size.width)
+        })
+    }
+
+    pub fn start(app: &tauri::App, cfg: Arc<RwLock<AppConfig>>, state: Arc<Mutex<State>>) -> tauri::Result<()> {
+        let w = tauri::WebviewWindowBuilder::new(app, LABEL, tauri::WebviewUrl::App("index.html?view=notch".into()))
+            .title("roster notch")
+            .transparent(true)
+            .decorations(false)
+            .shadow(false)
+            .resizable(false)
+            .focused(false)
+            .focusable(false)
+            .visible(false)
+            .visible_on_all_workspaces(true)
+            .accept_first_mouse(true)
+            .skip_taskbar(true)
+            .inner_size(1.0, 1.0)
+            .build()?;
+        // setup runs on the main thread.
+        let mtm = MainThreadMarker::new().expect("setup runs on the main thread");
+        let ns: &NSWindow = unsafe { &*(w.ns_window()? as *const NSWindow) };
+        // Above the menu bar, or it draws under it.
+        ns.setLevel(NSMainMenuWindowLevel + 3);
+        ns.setHasShadow(false);
+        ns.setCollectionBehavior(
+            NSWindowCollectionBehavior::CanJoinAllSpaces
+                | NSWindowCollectionBehavior::Stationary
+                | NSWindowCollectionBehavior::FullScreenAuxiliary
+                | NSWindowCollectionBehavior::IgnoresCycle,
+        );
+        state.lock().unwrap().notch = find_notch(mtm);
+        let app = app.handle().clone();
+        std::thread::spawn(move || {
+            for n in 0u64.. {
+                let (h, s, c) = (app.clone(), state.clone(), cfg.clone());
+                let _ = app.run_on_main_thread(move || tick(&h, &s, &c, n % SCREEN_EVERY == 0));
+                std::thread::sleep(POLL);
+            }
+        });
+        Ok(())
+    }
+
+    fn tick(app: &AppHandle, s: &Arc<Mutex<State>>, cfg: &Arc<RwLock<AppConfig>>, read_screens: bool) {
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        {
+            let mut st = s.lock().unwrap();
+            if read_screens {
+                st.notch = find_notch(mtm);
+            }
+            st.enabled = cfg.read().unwrap().notch;
+            let p = NSEvent::mouseLocation();
+            st.tick(crate::config::now_ms(), p.x, p.y);
+            // Debug builds only: keep the panel open for screenshots without moving the mouse.
+            #[cfg(debug_assertions)]
+            if std::env::var_os("ROSTER_NOTCH_EXPAND").is_some() && st.target().is_some() {
+                st.hover.expanded = true;
+            }
+        }
+        apply(app, s);
+    }
+
+    pub fn apply(app: &AppHandle, s: &Arc<Mutex<State>>) {
+        let Some(w) = app.get_webview_window(LABEL) else { return };
+        let target = {
+            let mut st = s.lock().unwrap();
+            let t = st.target();
+            if t == st.applied {
+                return;
+            }
+            st.applied = t;
+            t
+        };
+        let Ok(ptr) = w.ns_window() else { return };
+        // Main thread (callers go through run_on_main_thread); the window outlives this call.
+        let ns: &NSWindow = unsafe { &*(ptr as *const NSWindow) };
+        match target {
+            None => ns.orderOut(None),
+            Some((f, l)) => {
+                ns.setFrame_display(NSRect::new(NSPoint::new(f.x, f.y), NSSize::new(f.w, f.h)), true);
+                // Not makeKeyAndOrderFront: showing must never take focus.
+                ns.orderFrontRegardless();
+                let _ = app.emit_to(LABEL, EVENT, l);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Made-up 1470x956 screen with a 180-wide notch and a 32-high menu bar.
+    fn screen() -> Rect {
+        Rect { x: 0.0, y: 0.0, w: 1470.0, h: 956.0 }
+    }
+    fn notch() -> Notch {
+        notch_from(screen(), 32.0, 645.0, 645.0).unwrap()
+    }
+
+    #[test]
+    fn notch_comes_from_the_aux_areas() {
+        let n = notch();
+        assert_eq!((n.left, n.right, n.bar), (645.0, 825.0, 32.0));
+        assert_eq!(notch_from(screen(), 0.0, 0.0, 0.0), None);
+        assert_eq!(notch_from(screen(), 24.0, 0.0, 0.0), None);
+        assert_eq!(notch_from(screen(), 32.0, 900.0, 645.0), None, "areas overlap");
+        let second = Rect { x: -1920.0, y: 200.0, w: 1470.0, h: 956.0 };
+        let n = notch_from(second, 32.0, 645.0, 645.0).unwrap();
+        assert_eq!((n.left, n.right), (-1275.0, -1095.0));
+    }
+
+    #[test]
+    fn collapsed_window_is_the_strip() {
+        let (f, l) = layout(&notch(), 2, 1, false, 300.0);
+        assert_eq!(l.strip_width, 2.0 * SLOT_WIDTH + SIDE_PAD + 180.0 + SLOT_WIDTH + SIDE_PAD);
+        assert_eq!(f, Rect { x: 645.0 - 2.0 * SLOT_WIDTH - SIDE_PAD, y: 956.0 - 32.0, w: l.strip_width, h: 32.0 });
+        assert_eq!((l.strip_x, l.notch_x, l.notch_width, l.bar_height), (0.0, 2.0 * SLOT_WIDTH + SIDE_PAD, 180.0, 32.0));
+        assert_eq!((l.window_width, l.window_height, l.panel_height), (f.w, 32.0, 0.0));
+        let (_, one_side) = layout(&notch(), 0, 1, false, 0.0);
+        assert_eq!((one_side.notch_x, one_side.strip_width), (0.0, 180.0 + SLOT_WIDTH + SIDE_PAD));
+    }
+
+    #[test]
+    fn expanded_window_adds_a_centered_panel() {
+        let (f, l) = layout(&notch(), 2, 1, true, 300.0);
+        let center = (645.0 + 825.0) / 2.0;
+        assert_eq!((f.x, f.w), (center - 180.0, 360.0));
+        assert_eq!((f.y, f.h), (956.0 - 332.0, 332.0));
+        assert_eq!((l.panel_x, l.panel_width, l.panel_height), (0.0, 360.0, 300.0));
+        assert_eq!(l.strip_x, 645.0 - 2.0 * SLOT_WIDTH - SIDE_PAD - f.x);
+        assert_eq!(l.notch_x, 645.0 - f.x);
+    }
+
+    #[test]
+    fn hit_tests_strip_and_panel() {
+        let (f, l) = layout(&notch(), 2, 1, true, 300.0);
+        assert_eq!(hit(f, &l, 700.0, 956.0), (true, true));
+        assert_eq!(hit(f, &l, 700.0, 800.0), (false, true));
+        assert_eq!(hit(f, &l, 600.0, 956.0), (true, true));
+        assert_eq!(hit(f, &l, 560.0, 940.0), (false, false), "beside the strip in the menu bar row");
+        assert_eq!(hit(f, &l, 700.0, 600.0), (false, false));
+        let (f, l) = layout(&notch(), 2, 1, false, 300.0);
+        assert_eq!(hit(f, &l, 700.0, 800.0), (false, false));
+    }
+
+    #[test]
+    fn hover_waits_before_expanding_and_collapsing() {
+        let mut h = Hover::default();
+        assert!(!h.step(0, true, true));
+        assert!(!h.step(150, true, true));
+        assert!(!h.step(160, false, false), "brushed past");
+        assert!(!h.step(200, true, true));
+        assert!(!h.step(390, true, true));
+        assert!(h.step(400, true, true) && h.expanded);
+        assert!(!h.step(450, false, true), "inside the panel stays open");
+        assert!(!h.step(500, false, false));
+        assert!(!h.step(600, false, true), "came back");
+        assert!(!h.step(700, false, false));
+        assert!(!h.step(999, false, false));
+        assert!(h.step(1000, false, false) && !h.expanded);
+    }
+
+    #[test]
+    fn state_hides_without_slots_notch_or_setting() {
+        let mut s = State { enabled: true, notch: Some(notch()), ..Default::default() };
+        assert!(s.target().is_none());
+        s.set_slots(9, 1);
+        assert_eq!((s.left, s.right), (3, 1));
+        assert!(s.target().is_some());
+        s.enabled = false;
+        assert!(s.target().is_none());
+        s.enabled = true;
+        s.notch = None;
+        assert!(s.target().is_none());
+    }
+
+    #[test]
+    fn panel_height_is_capped_at_60_percent() {
+        let mut s = State::default();
+        s.set_panel_height(5000.0);
+        s.notch = Some(notch());
+        s.set_panel_height(5000.0);
+        assert_eq!(s.panel_height, 956.0 * 0.6);
+        s.set_panel_height(f64::NAN);
+        assert_eq!(s.panel_height, 0.0);
+        s.set_panel_height(-4.0);
+        assert_eq!(s.panel_height, 0.0);
+    }
+
+    #[test]
+    fn tick_expands_over_the_strip_and_collapses_when_hidden() {
+        let mut s = State { enabled: true, notch: Some(notch()), ..Default::default() };
+        s.set_slots(2, 1);
+        s.tick(0, 700.0, 950.0);
+        s.tick(250, 700.0, 950.0);
+        assert!(s.hover.expanded);
+        assert_eq!(s.target().unwrap().1.expanded, true);
+        s.set_slots(0, 0);
+        s.tick(260, 700.0, 950.0);
+        assert!(!s.hover.expanded);
+    }
+}

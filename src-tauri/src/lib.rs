@@ -5,6 +5,7 @@ pub mod config;
 pub mod crew;
 pub mod local;
 pub mod model;
+pub mod notch;
 pub mod notify;
 pub mod paseo;
 pub mod statusline;
@@ -153,6 +154,11 @@ fn autostart_set(enabled: bool) -> Result<autostart::Status, String> {
     autostart::set(enabled)
 }
 
+#[tauri::command]
+fn open_main(app: AppHandle) {
+    show_main(&app);
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -278,6 +284,7 @@ pub fn run() {
         .manage(shared)
         .setup(move |app| {
             build_tray(app)?;
+            notch::start(app, cfg.clone())?;
             if !hidden {
                 show_main(app.handle());
             }
@@ -307,7 +314,10 @@ pub fn run() {
             crew_preview,
             crew_apply,
             autostart_status,
-            autostart_set
+            autostart_set,
+            open_main,
+            notch::notch_set_slots,
+            notch::notch_set_panel_height
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
