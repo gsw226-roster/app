@@ -4,7 +4,8 @@ import { Avatar, accountClass } from "./Avatar";
 import { Settings } from "./Settings";
 import { Accounts } from "./Accounts";
 import { Crew, crewLabel, findCrew } from "./Crew";
-import { OrgChart, seatLook } from "./OrgChart";
+import { OrgChart, isLead, seatLook } from "./OrgChart";
+import { LEAD_BODY_STORE, LeadBodyPicker, readLeadBodies, setLeadBody } from "./LeadBody";
 import { Spotlight, leadAnchor } from "./Spotlight";
 import {
   agoLabel,
@@ -113,6 +114,9 @@ function UsageList({ accounts, now, compact }: { accounts: Account[]; now: numbe
 interface CrewInfo {
   members: CrewMember[];
   bodies: string[];
+  /** Bodies picked for leads, by session id, and how to open the picker for one. */
+  picks: Record<string, string>;
+  pick: (id: string) => void;
 }
 
 function SubagentRow({ s, crew }: { s: Subagent; crew: CrewInfo }) {
@@ -184,6 +188,8 @@ function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now, sub
   const id8 = (s.sessionId ?? s.key).slice(0, 8);
   const pending = s.pendingPermissions > 0 ? ` ${s.pendingPermissions}건` : "";
   const member = findCrew(crew.members, s.crew);
+  const id = s.sessionId ?? s.key;
+  const avatar = <Avatar id={id} status={s.status} size={36} {...seatLook(s, place === "lead", crew.members, crew.bodies, crew.picks)} />;
   return (
     <li
       className={`srow is-${place} is-${s.status} ${s.archived ? "is-archived" : ""}`}
@@ -191,7 +197,13 @@ function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now, sub
       id={place === "member" ? undefined : leadAnchor(rowKey({ s, host }))}
       tabIndex={place === "member" ? undefined : -1}
     >
-      <Avatar id={s.sessionId ?? s.key} status={s.status} size={36} {...seatLook(s, place === "lead", crew.members, crew.bodies)} />
+      {isLead(s, place === "lead", crew.members) ? (
+        <button type="button" className="avatar-pick" aria-label="팀장 아바타 바꾸기" title="팀장 아바타 바꾸기" onClick={() => crew.pick(id)}>
+          {avatar}
+        </button>
+      ) : (
+        avatar
+      )}
       <div className="srow-body">
         <div className="srow-line">
           {members ? (
@@ -304,6 +316,28 @@ export function ProjectSessions({ project: f, fold, onToggleLead, onToggleSubs, 
   );
 }
 
+function storedLeadBodies(): Record<string, string> {
+  try {
+    return readLeadBodies(localStorage.getItem(LEAD_BODY_STORE));
+  } catch {
+    return {};
+  }
+}
+
+/** Bodies picked for leads, kept across restarts on this computer, and the session whose picker is open. */
+function useLeadBodies() {
+  const [picks, setPicks] = useState(storedLeadBodies);
+  const [picking, setPicking] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      localStorage.setItem(LEAD_BODY_STORE, JSON.stringify(picks));
+    } catch {
+      // No storage: the pick still shows for this run.
+    }
+  }, [picks]);
+  return { picks, picking, setPicking, choose: (id: string, body: string | null) => setPicks((p) => setLeadBody(p, id, body)) };
+}
+
 function storedFold(): Fold {
   try {
     return readFold(localStorage.getItem(FOLD_STORE));
@@ -341,10 +375,11 @@ export default function App() {
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [crewOpen, setCrewOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
+  const { picks, picking, setPicking, choose } = useLeadBodies();
   const crew = useMemo<CrewInfo>(() => {
     const members = snap?.crew ?? [];
-    return { members, bodies: members.map((m) => m.avatar) };
-  }, [snap]);
+    return { members, bodies: members.map((m) => m.avatar), picks, pick: setPicking };
+  }, [snap, picks]);
   const tree = useMemo(() => buildTree(snap?.hosts ?? [], showArchived, now), [snap, showArchived, now]);
   const { fold, toggleLead, toggleSubs, setAll } = useFold(snap);
   const foldable = tree.some((n) => n.projects.some((p) => p.members.length || [p.lead, ...p.members].some((r) => r.s.subagents.length)));
@@ -460,7 +495,8 @@ export default function App() {
       </main>
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
       {accountsOpen && <Accounts onClose={() => setAccountsOpen(false)} />}
-      {orgOpen && <OrgChart tree={tree} members={crew.members} onClose={() => setOrgOpen(false)} />}
+      {orgOpen && <OrgChart tree={tree} members={crew.members} picks={picks} onClose={() => setOrgOpen(false)} />}
+      {picking && <LeadBodyPicker id={picking} current={picks[picking] ?? null} onPick={(b) => choose(picking, b)} onClose={() => setPicking(null)} />}
       {crewOpen && <Crew members={crew.members} onClose={() => setCrewOpen(false)} />}
     </div>
   );

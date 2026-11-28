@@ -1,6 +1,6 @@
 import { Avatar } from "./Avatar";
 import { findCrew } from "./Crew";
-import { seatLook } from "./OrgChart";
+import { isLead, seatLook } from "./OrgChart";
 import { foldSummary, rowKey } from "./fold";
 import { agoLabel, sessionTitle, statusText } from "./tree";
 import type { Spot } from "./tree";
@@ -11,7 +11,7 @@ export const leadAnchor = (key: string) => `lead-${key}`;
 
 interface SpotlightProps {
   spots: Spot[];
-  crew: { members: CrewMember[]; bodies: string[] };
+  crew: { members: CrewMember[]; bodies: string[]; picks: Record<string, string>; pick: (id: string) => void };
   now: number;
   /** Number of computers; with more than one, each card names its own. */
   hosts: number;
@@ -45,7 +45,7 @@ export function Spotlight({ spots, crew, now, hosts }: SpotlightProps) {
           return (
             <li key={key}>
               <button type="button" className={`spot-card is-${top.s.status}`} aria-label={label} title={p.path} onClick={() => reveal(key)}>
-                <Avatar id={s.sessionId ?? s.key} status={s.status} size={96} {...seatLook(s, team, crew.members, crew.bodies)} />
+                <Avatar id={s.sessionId ?? s.key} status={s.status} size={96} {...seatLook(s, team, crew.members, crew.bodies, crew.picks)} />
                 <span className="spot-project">{p.label}</span>
                 <span className="spot-name">{name}</span>
                 <span className="spot-line">
@@ -64,6 +64,11 @@ export function Spotlight({ spots, crew, now, hosts }: SpotlightProps) {
                 )}
                 {hosts > 1 && <span className="spot-line spot-host">{host.label}</span>}
               </button>
+              {isLead(s, team, crew.members) && (
+                <button type="button" className="act spot-pick" aria-label={`${p.label} 팀장 아바타 바꾸기`} onClick={() => crew.pick(s.sessionId ?? s.key)}>
+                  바꾸기
+                </button>
+              )}
             </li>
           );
         })}

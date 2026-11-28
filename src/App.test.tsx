@@ -57,7 +57,7 @@ const render = (fold: Fold) =>
       onToggleSubs={() => {}}
       shownOn="mac"
       accounts={[]}
-      crew={{ members: [], bodies: [] }}
+      crew={{ members: [], bodies: [], picks: {}, pick: () => {} }}
       now={NOW}
     />,
   );
@@ -89,5 +89,10 @@ describe("project rows", () => {
     const open = render({ leads: [], subs: ["mac:m1"] });
     expect(open).toContain("설명-quiet");
     expect(open).toMatch(/aria-expanded="true"[^>]*>서브에이전트 2개/);
+  });
+
+  it("lets only the lead's avatar open the body picker", () => {
+    const html = render({ leads: [], subs: [] });
+    expect(html.match(/aria-label="팀장 아바타 바꾸기"/g)!.length).toBe(1);
   });
 });
