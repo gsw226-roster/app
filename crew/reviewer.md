@@ -6,7 +6,6 @@ permissionMode: bypassPermissions
 color: green
 disallowedTools: Write, Edit, NotebookEdit
 useSkills:
-  - code-review-skill
   - ponytail:ponytail-review
 displayName: 코알라
 role: 코드 리뷰
@@ -29,7 +28,7 @@ avatar: koala
 6. OS 차이: 한쪽에서만 맞는 경로
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `code-review-skill`, `ponytail:ponytail-review`.
+- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `ponytail:ponytail-review`.
 
 ## 맡지 않는 일
 - 파일을 고치지 않는다. 원인 불명은 `debugger`, 경계값은 `tester`.

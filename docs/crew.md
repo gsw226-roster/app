@@ -10,9 +10,9 @@
 | frontend | 별 | 프런트 구현 | star | opus | frontend-design, vercel-composition-patterns, superpowers:test-driven-development | 전부 |
 | backend | 곰 | 백엔드·시스템 구현 | bear | opus | superpowers:test-driven-development, karpathy-guidelines, ponytail:ponytail | 전부 |
 | designer | 푸딩 | 디자인 다듬기 | pudding | opus | impeccable, kill-ai-slop | 전부 |
-| reviewer | 코알라 | 코드 리뷰 | koala | opus | code-review-skill, ponytail:ponytail-review | 편집 도구 없음 (`disallowedTools`) |
+| reviewer | 코알라 | 코드 리뷰 | koala | opus | ponytail:ponytail-review | 편집 도구 없음 (`disallowedTools`) |
 | debugger | 유령 | 디버깅 | ghost | opus | superpowers:systematic-debugging | 전부 |
-| tester | 문어 | 테스트·QA | octopus | sonnet | break-ui, superpowers:verification-before-completion | 전부 |
+| tester | 문어 | 테스트·QA | octopus | sonnet | interfaces:break, superpowers:verification-before-completion | 전부 |
 | researcher | 박쥐 | 조사 | bat | sonnet | aside-browser, qmd | 편집 도구 없음 (`disallowedTools`) |
 | writer | 모찌 | 문서·윤문 | mochi | sonnet | humanize-scan, interfaces:better-writing | 읽기, 편집, Bash, Skill (`tools`로 제한) |
 | releaser | 강아지 | 통합·릴리스 | puppy | sonnet | superpowers:finishing-a-development-branch, superpowers:verification-before-completion | 전부 |
@@ -38,7 +38,6 @@ model: opus
 color: green
 disallowedTools: Write, Edit, NotebookEdit
 useSkills:
-  - code-review-skill
   - ponytail:ponytail-review
 displayName: 코알라
 role: 코드 리뷰
