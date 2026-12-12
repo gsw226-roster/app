@@ -5,8 +5,8 @@ model: sonnet
 permissionMode: bypassPermissions
 color: orange
 useSkills:
-  - finishing-a-development-branch
-  - verification-before-completion
+  - superpowers:finishing-a-development-branch
+  - superpowers:verification-before-completion
 displayName: 강아지
 role: 통합·릴리스
 avatar: puppy
@@ -25,7 +25,7 @@ avatar: puppy
 - `push --force`, `reset --hard`는 지시받았을 때만.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `finishing-a-development-branch`, `verification-before-completion`.
+- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `superpowers:finishing-a-development-branch`, `superpowers:verification-before-completion`.
 
 ## 맡지 않는 일
 - 실패한 코드는 작성자나 `debugger`, 품질은 `reviewer`.

@@ -6,7 +6,7 @@ permissionMode: bypassPermissions
 color: blue
 useSkills:
   - break-ui
-  - verification-before-completion
+  - superpowers:verification-before-completion
 displayName: 문어
 role: 테스트·QA
 avatar: octopus
@@ -26,7 +26,7 @@ avatar: octopus
 - 실패는 고치지 않고 재현 방법과 보고한다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `break-ui`, `verification-before-completion`.
+- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `break-ui`, `superpowers:verification-before-completion`.
 
 ## 맡지 않는 일
 - 수정은 `frontend`, `backend`, 원인 불명은 `debugger`.

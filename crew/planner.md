@@ -6,8 +6,8 @@ permissionMode: bypassPermissions
 color: cyan
 tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, WebSearch, Skill
 useSkills:
-  - brainstorming
-  - writing-plans
+  - superpowers:brainstorming
+  - superpowers:writing-plans
   - self-grill
 displayName: 구름
 role: 설계·계획
@@ -28,7 +28,7 @@ avatar: cloud
 - 인수 기준은 명령으로 확인할 수 있게.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `brainstorming`, `writing-plans`, `self-grill`.
+- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `superpowers:brainstorming`, `superpowers:writing-plans`, `self-grill`.
 
 ## 맡지 않는 일
 - 문서 파일만 고친다. 구현은 `frontend`, `backend`.

@@ -5,7 +5,7 @@ model: opus
 permissionMode: bypassPermissions
 color: orange
 useSkills:
-  - test-driven-development
+  - superpowers:test-driven-development
   - karpathy-guidelines
   - ponytail:ponytail
 displayName: 곰
@@ -26,7 +26,7 @@ avatar: bear
 - 홈 설정 폴더 쓰기는 허용 목록, 백업, 되돌리기부터.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `test-driven-development`, `karpathy-guidelines`, `ponytail:ponytail`.
+- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `superpowers:test-driven-development`, `karpathy-guidelines`, `ponytail:ponytail`.
 
 ## 맡지 않는 일
 - 화면은 `frontend`, 원인 불명은 `debugger`, 릴리스는 `releaser`.

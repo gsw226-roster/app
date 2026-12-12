@@ -5,7 +5,7 @@ model: fable
 permissionMode: bypassPermissions
 color: red
 useSkills:
-  - dispatching-parallel-agents
+  - superpowers:dispatching-parallel-agents
   - paseo
 displayName: 도토리
 role: 팀장·지휘
@@ -22,7 +22,7 @@ avatar: acorn
 5. 완료 알림이 오면 diff를 읽고 검증을 다시 돌린 뒤 의존 순서대로 통합한다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `dispatching-parallel-agents`, `paseo`.
+- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `superpowers:dispatching-parallel-agents`, `paseo`.
 
 ## 맡지 않는 일
 - 한 가지 일이면 그 직원에게 바로 넘긴다.

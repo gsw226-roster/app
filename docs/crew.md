@@ -6,19 +6,19 @@
 
 | id | 이름 | 직무 | avatar | 모델 | 미리 불러오는 스킬 | 도구 |
 |---|---|---|---|---|---|---|
-| planner | 구름 | 설계·계획 | cloud | opus | brainstorming, writing-plans, self-grill | 읽기, 문서 쓰기, 웹 (`tools`로 제한) |
-| frontend | 별 | 프런트 구현 | star | opus | frontend-design, vercel-composition-patterns, test-driven-development | 전부 |
-| backend | 곰 | 백엔드·시스템 구현 | bear | opus | test-driven-development, karpathy-guidelines, ponytail:ponytail | 전부 |
+| planner | 구름 | 설계·계획 | cloud | opus | superpowers:brainstorming, superpowers:writing-plans, self-grill | 읽기, 문서 쓰기, 웹 (`tools`로 제한) |
+| frontend | 별 | 프런트 구현 | star | opus | frontend-design, vercel-composition-patterns, superpowers:test-driven-development | 전부 |
+| backend | 곰 | 백엔드·시스템 구현 | bear | opus | superpowers:test-driven-development, karpathy-guidelines, ponytail:ponytail | 전부 |
 | designer | 푸딩 | 디자인 다듬기 | pudding | opus | impeccable, kill-ai-slop | 전부 |
 | reviewer | 코알라 | 코드 리뷰 | koala | opus | code-review-skill, ponytail:ponytail-review | 편집 도구 없음 (`disallowedTools`) |
-| debugger | 유령 | 디버깅 | ghost | opus | systematic-debugging | 전부 |
-| tester | 문어 | 테스트·QA | octopus | sonnet | break-ui, verification-before-completion | 전부 |
+| debugger | 유령 | 디버깅 | ghost | opus | superpowers:systematic-debugging | 전부 |
+| tester | 문어 | 테스트·QA | octopus | sonnet | break-ui, superpowers:verification-before-completion | 전부 |
 | researcher | 박쥐 | 조사 | bat | sonnet | aside-browser, qmd | 편집 도구 없음 (`disallowedTools`) |
 | writer | 모찌 | 문서·윤문 | mochi | sonnet | humanize-scan, interfaces:better-writing | 읽기, 편집, Bash, Skill (`tools`로 제한) |
-| releaser | 강아지 | 통합·릴리스 | puppy | sonnet | finishing-a-development-branch, verification-before-completion | 전부 |
+| releaser | 강아지 | 통합·릴리스 | puppy | sonnet | superpowers:finishing-a-development-branch, superpowers:verification-before-completion | 전부 |
 | explorer | 올챙이 | 코드 탐색 | tadpole | sonnet | graphify | Read, Grep, Glob, Bash, Skill |
 | experimenter | 공룡 | 학습·실험 | dino | opus | 없음 | 전부 |
-| lead | 도토리 | 팀장·지휘 | acorn | fable | dispatching-parallel-agents, paseo | 전부 |
+| lead | 도토리 | 팀장·지휘 | acorn | fable | superpowers:dispatching-parallel-agents, paseo | 전부 |
 
 모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. 13명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
 

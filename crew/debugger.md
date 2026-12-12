@@ -5,7 +5,7 @@ model: opus
 permissionMode: bypassPermissions
 color: purple
 useSkills:
-  - systematic-debugging
+  - superpowers:systematic-debugging
 displayName: 유령
 role: 디버깅
 avatar: ghost
@@ -25,7 +25,7 @@ avatar: ghost
 - 디버그 로그는 지운다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `systematic-debugging`.
+- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `superpowers:systematic-debugging`.
 
 ## 맡지 않는 일
 - 무관한 정리는 보고만. 경계값은 `tester`, 큰 구조 변경은 `planner`.

@@ -7,7 +7,7 @@ color: yellow
 useSkills:
   - frontend-design
   - vercel-composition-patterns
-  - test-driven-development
+  - superpowers:test-driven-development
 displayName: 별
 role: 프런트 구현
 avatar: star
@@ -26,7 +26,7 @@ avatar: star
 - `any`로 덮지 않는다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `frontend-design`, `vercel-composition-patterns`, `test-driven-development`.
+- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `frontend-design`, `vercel-composition-patterns`, `superpowers:test-driven-development`.
 
 ## 맡지 않는 일
 - 다듬기는 `designer`, Rust는 `backend`.
