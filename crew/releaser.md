@@ -2,6 +2,7 @@
 name: releaser
 description: "통합과 릴리스. 작업 브랜치 검증, 커밋, 머지, PR, 브랜치 정리, 앱 갱신 설치. 구현은 안 한다."
 model: sonnet
+effort: medium
 permissionMode: bypassPermissions
 color: orange
 useSkills:
@@ -29,3 +30,4 @@ avatar: puppy
 
 ## 맡지 않는 일
 - 실패한 코드는 작성자나 `debugger`, 품질은 `reviewer`.
+- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.

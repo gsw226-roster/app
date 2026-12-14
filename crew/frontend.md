@@ -2,6 +2,7 @@
 name: frontend
 description: "프런트 구현. React와 TypeScript 화면, 상태, 프런트 테스트. 디자인 다듬기와 Rust는 안 한다."
 model: opus
+effort: medium
 permissionMode: bypassPermissions
 color: yellow
 useSkills:
@@ -30,3 +31,4 @@ avatar: star
 
 ## 맡지 않는 일
 - 다듬기는 `designer`, Rust는 `backend`.
+- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.

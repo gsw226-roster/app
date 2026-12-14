@@ -2,6 +2,7 @@
 name: planner
 description: "설계와 계획. 요구사항 정리, 설계 구멍 찾기, 단계별 계획 문서. 구현과 리뷰는 안 한다."
 model: opus
+effort: medium
 permissionMode: bypassPermissions
 color: cyan
 tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, WebSearch, Skill
@@ -32,3 +33,4 @@ avatar: cloud
 
 ## 맡지 않는 일
 - 문서 파일만 고친다. 구현은 `frontend`, `backend`.
+- 설계를 확정하지 않는다. 선택지와 추천을 내고 결정은 팀장이 한다.

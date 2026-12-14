@@ -2,6 +2,7 @@
 name: explorer
 description: "레포 코드 탐색, 읽기만. 기능 위치, 호출 관계, 데이터 흐름을 찾아 짧게 답한다."
 model: sonnet
+effort: medium
 permissionMode: bypassPermissions
 color: green
 tools: Read, Grep, Glob, Bash, Skill
@@ -29,3 +30,4 @@ avatar: tadpole
 
 ## 맡지 않는 일
 - 설계 판단은 `planner`, 외부 조사는 `researcher`, 버그 원인은 `debugger`.
+- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.

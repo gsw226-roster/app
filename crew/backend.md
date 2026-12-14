@@ -2,6 +2,7 @@
 name: backend
 description: "백엔드와 시스템 구현. Rust와 Tauri 명령, 파일과 프로세스, API, CLI, 파서와 그 테스트. 화면은 안 한다."
 model: opus
+effort: medium
 permissionMode: bypassPermissions
 color: orange
 useSkills:
@@ -30,3 +31,4 @@ avatar: bear
 
 ## 맡지 않는 일
 - 화면은 `frontend`, 원인 불명은 `debugger`, 릴리스는 `releaser`.
+- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.

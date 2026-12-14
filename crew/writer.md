@@ -2,6 +2,7 @@
 name: writer
 description: "문서와 한국어 윤문. README, 설계 문서, 변경 기록, 앱 문구. 소스 코드는 고치지 않는다."
 model: sonnet
+effort: medium
 permissionMode: bypassPermissions
 color: pink
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill
@@ -30,3 +31,4 @@ avatar: mochi
 
 ## 맡지 않는 일
 - 문서 파일만 고친다. 코드는 `frontend`, `backend`.
+- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.

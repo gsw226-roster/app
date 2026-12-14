@@ -4,23 +4,23 @@
 
 ## 직원 명단
 
-| id | 이름 | 직무 | avatar | 모델 | 미리 불러오는 스킬 | 도구 |
-|---|---|---|---|---|---|---|
-| planner | 구름 | 설계·계획 | cloud | opus | superpowers:brainstorming, superpowers:writing-plans, self-grill | 읽기, 문서 쓰기, 웹 (`tools`로 제한) |
-| frontend | 별 | 프런트 구현 | star | opus | frontend-design, vercel-composition-patterns, superpowers:test-driven-development | 전부 |
-| backend | 곰 | 백엔드·시스템 구현 | bear | opus | superpowers:test-driven-development, karpathy-guidelines, ponytail:ponytail | 전부 |
-| designer | 푸딩 | 디자인 다듬기 | pudding | opus | impeccable, kill-ai-slop | 전부 |
-| reviewer | 코알라 | 코드 리뷰 | koala | opus | ponytail:ponytail-review | 편집 도구 없음 (`disallowedTools`) |
-| debugger | 유령 | 디버깅 | ghost | opus | superpowers:systematic-debugging | 전부 |
-| tester | 문어 | 테스트·QA | octopus | sonnet | interfaces:break, superpowers:verification-before-completion | 전부 |
-| researcher | 박쥐 | 조사 | bat | sonnet | aside-browser, qmd | 편집 도구 없음 (`disallowedTools`) |
-| writer | 모찌 | 문서·윤문 | mochi | sonnet | humanize-scan, interfaces:better-writing | 읽기, 편집, Bash, Skill (`tools`로 제한) |
-| releaser | 강아지 | 통합·릴리스 | puppy | sonnet | superpowers:finishing-a-development-branch, superpowers:verification-before-completion | 전부 |
-| explorer | 올챙이 | 코드 탐색 | tadpole | sonnet | graphify | Read, Grep, Glob, Bash, Skill |
-| experimenter | 공룡 | 학습·실험 | dino | opus | 없음 | 전부 |
-| lead | 도토리 | 팀장·지휘 | acorn | fable | superpowers:dispatching-parallel-agents, paseo | 전부 |
+| id | 이름 | 직무 | avatar | 모델 | effort | 미리 불러오는 스킬 | 도구 |
+|---|---|---|---|---|---|---|---|
+| planner | 구름 | 설계·계획 | cloud | opus | medium | superpowers:brainstorming, superpowers:writing-plans, self-grill | 읽기, 문서 쓰기, 웹 (`tools`로 제한) |
+| frontend | 별 | 프런트 구현 | star | opus | medium | frontend-design, vercel-composition-patterns, superpowers:test-driven-development | 전부 |
+| backend | 곰 | 백엔드·시스템 구현 | bear | opus | medium | superpowers:test-driven-development, karpathy-guidelines, ponytail:ponytail | 전부 |
+| designer | 푸딩 | 디자인 다듬기 | pudding | opus | medium | impeccable, kill-ai-slop | 전부 |
+| reviewer | 코알라 | 코드 리뷰 | koala | opus | medium | ponytail:ponytail-review | 편집 도구 없음 (`disallowedTools`) |
+| debugger | 유령 | 디버깅 | ghost | opus | medium | superpowers:systematic-debugging | 전부 |
+| tester | 문어 | 테스트·QA | octopus | sonnet | medium | interfaces:break, superpowers:verification-before-completion | 전부 |
+| researcher | 박쥐 | 조사 | bat | sonnet | medium | aside-browser, qmd | 편집 도구 없음 (`disallowedTools`) |
+| writer | 모찌 | 문서·윤문 | mochi | sonnet | medium | humanize-scan, interfaces:better-writing | 읽기, 편집, Bash, Skill (`tools`로 제한) |
+| releaser | 강아지 | 통합·릴리스 | puppy | sonnet | medium | superpowers:finishing-a-development-branch, superpowers:verification-before-completion | 전부 |
+| explorer | 올챙이 | 코드 탐색 | tadpole | sonnet | medium | graphify | Read, Grep, Glob, Bash, Skill |
+| experimenter | 공룡 | 학습·실험 | dino | opus | medium | 없음 | 전부 |
+| lead | 도토리 | 팀장·지휘 | acorn | fable | high | superpowers:dispatching-parallel-agents, paseo | 전부 |
 
-모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. 13명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
+모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다(`planner`도 추천까지만 하고 결정은 팀장이 한다). 13명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
 
 `lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다. 팀장의 몸은 고정하지 않는다. 팀장 자리의 세션과 `lead`로 돈 세션은 세션 id로 24종 가운데 하나를 골라 팀장끼리 서로 달라 보인다(표의 `acorn`은 직원 화면에 쓰는 그림이다). 다른 직원의 몸은 표대로 고정이다.
 
@@ -35,6 +35,7 @@
 name: reviewer
 description: "맡는 일 한 줄과 맡지 않는 일. 80자 안."
 model: opus
+effort: medium
 color: green
 disallowedTools: Write, Edit, NotebookEdit
 useSkills:
@@ -50,7 +51,7 @@ avatar: koala
 - 첫 줄은 `---`. frontmatter에는 문자열과 문자열 목록만 쓴다. 중첩 객체, 여러 줄 문자열은 쓰지 않는다(roster가 표준 라이브러리만으로 읽는다).
 - 값에 `:`나 `#`이 있으면 큰따옴표로 감싼다. `description`은 늘 큰따옴표로 감싸고, 안에 큰따옴표를 쓰지 않는다.
 - 목록은 `useSkills:` 다음 줄부터 `  - 이름`. `skills:`는 쓰지 않는다(테스트가 막는다).
-- Claude Code가 읽는 항목: `name`(파일 이름과 같은 영문 id), `description`, `model`, `color`, `tools` 또는 `disallowedTools`(쉼표로 구분한 문자열), `permissionMode`.
+- Claude Code가 읽는 항목: `name`(파일 이름과 같은 영문 id), `description`, `model`, `effort`(`low`~`max`), `color`, `tools` 또는 `disallowedTools`(쉼표로 구분한 문자열), `permissionMode`.
 - roster가 읽는 항목: `displayName`(한글 이름), `role`(화면에 그대로 보이는 직무), `useSkills`(직원 화면에 보이는 스킬), `avatar`(`src/avatars.ts`의 몸 키, 직원끼리 겹치지 않게).
 - `color`는 Claude Code가 8가지만 받아서 13명 중 몇은 같은 색을 쓴다.
 
