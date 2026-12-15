@@ -521,6 +521,45 @@ mod tests {
         assert!(needs_logs(Some(&d(&idle, 1000)), &run, 1001, TASK_REFRESH_HIDDEN_MS), "started running");
     }
 
+    /// Fake `paseo` (made-up agents): one running, one closed; `pending` file = a permission wait.
+    #[cfg(unix)]
+    #[test]
+    fn hidden_poll_catches_a_permission_wait_without_refetching_settled_agents() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = crate::local::tests::TempDir::new("fakepaseo");
+        let (log, pending, bin) = (t.0.join("calls"), t.0.join("pending"), t.0.join("paseo"));
+        let script = r#"#!/bin/sh
+echo "$1 $2" >> 'LOG'
+case "$1" in
+  ls) echo '[{"id":"run1","provider":"claude","status":"running","cwd":"/fake","updatedAt":"t1"},{"id":"old1","provider":"claude","status":"closed","cwd":"/fake","updatedAt":"t0"}]' ;;
+  inspect) if [ "$2" = run1 ] && [ -e 'PENDING' ]; then echo '{"PendingPermissions":[{}]}'; else echo '{}'; fi ;;
+  logs) echo '{"items":[]}' ;;
+esac
+"#;
+        std::fs::write(&bin, script.replace("LOG", &log.display().to_string()).replace("PENDING", &pending.display().to_string())).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let cfg = HostConfig { id: "mac".into(), label: "Mac".into(), host: Some("127.0.0.1:1".into()), local: true, ..Default::default() };
+        let calls = || {
+            let mut v: Vec<String> = std::fs::read_to_string(&log).unwrap_or_default().lines().map(str::to_string).collect();
+            std::fs::remove_file(&log).ok();
+            v.sort();
+            v
+        };
+        let status = |h: &Host, id: &str| h.sessions.iter().find(|s| s.key == id).unwrap().status;
+        let mut p = HostPoller::default();
+        let bin = bin.to_str().unwrap();
+
+        let h = p.poll(&cfg, bin, false, |_| {});
+        assert_eq!((status(&h, "run1"), status(&h, "old1")), (Status::Working, Status::Done));
+        assert_eq!(calls(), ["inspect old1", "inspect run1", "logs old1", "logs run1", "ls -a"]);
+        assert_eq!(p.next_delay(false), Duration::from_secs(15), "hidden with a working agent");
+
+        std::fs::write(&pending, "").unwrap();
+        let h = p.poll(&cfg, bin, false, |_| {});
+        assert_eq!(status(&h, "run1"), Status::Waiting, "seen on the next hidden poll");
+        assert_eq!(calls(), ["inspect run1", "ls -a"], "no logs yet, closed agent untouched");
+    }
+
     #[test]
     fn intervals_follow_window_and_activity() {
         assert_eq!(list_interval(true, false), Duration::from_secs(5));
