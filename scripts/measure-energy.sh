@@ -4,6 +4,11 @@
 # - child processes it starts, by name, and their CPU time as last seen (ps sampling every 0.2 s:
 #   very short children like `ps` are undercounted and child CPU is a lower bound)
 # - idle wakeups per second and power, averaged over `top` samples
+# Exact Paseo call counts need a wrapper as `paseoBin` in config.json (restart roster after), e.g.
+#   #!/bin/sh
+#   echo "call $1" >> /tmp/calls.log
+#   exec /usr/bin/time -p -a -o /tmp/calls.log /Applications/Paseo.app/Contents/Resources/bin/paseo "$@"
+# then count `call` lines and sum the `user`/`sys` lines.
 # Usage: scripts/measure-energy.sh [seconds] [pid]
 # Prints a summary only; no session data is read.
 set -eu
