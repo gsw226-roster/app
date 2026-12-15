@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Avatar } from "./Avatar";
-import { Tally, UsageList, storedLeadBodies, useNow, useSnapshot } from "./App";
+import { Tally, UsageList, pauseMotion, storedLeadBodies, useNow, useSnapshot } from "./App";
 import { findCrew } from "./Crew";
 import { seatLook } from "./OrgChart";
 import { agoLabel, buildTree, notchAction, notchPanel, notchStrip, notchTargets, sessionTitle, statusText } from "./tree";
@@ -155,6 +155,9 @@ export function Notch() {
     const un = listen<NotchLayout>("notch-layout", (e) => setLayout(e.payload));
     return () => void un.then((f) => f());
   }, []);
+
+  // Collapsed, the strip is glanced at, not watched: no looping motion.
+  useEffect(() => pauseMotion(!layout?.expanded), [layout?.expanded]);
 
   useEffect(() => {
     if (!snap) return;

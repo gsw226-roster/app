@@ -182,6 +182,11 @@ pub struct LsItem {
     /// Kept loose so another shape never drops the agent.
     #[serde(default)]
     pub labels: Option<serde_json::Value>,
+    /// Change stamps: a settled agent is fetched again only when one of these moves.
+    #[serde(default, rename = "updatedAt")]
+    pub updated_at: Option<String>,
+    #[serde(default, rename = "archivedAt")]
+    pub archived_at: Option<String>,
 }
 
 impl LsItem {

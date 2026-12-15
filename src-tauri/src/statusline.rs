@@ -55,12 +55,27 @@ fn current_label() -> String {
     label_for_dir(&dir)
 }
 
+/// Claude redraws the status line many times a minute; the same numbers are rewritten only
+/// once this old, so `updatedAt` stays fresh without a write on every redraw.
+const REWRITE_SAME_MS: u64 = 60_000;
+
+/// Write `new` unless `old` already holds the same windows and is recent enough.
+pub fn needs_write(old: Option<&Usage>, new: &Usage) -> bool {
+    old.is_none_or(|o| {
+        o.five_hour != new.five_hour || o.seven_day != new.seven_day || new.updated_at.saturating_sub(o.updated_at) >= REWRITE_SAME_MS
+    })
+}
+
 /// The status line entry point. Never prints to stdout, never fails the caller.
 pub fn record_from_stdin() {
     let mut input = String::new();
     let _ = std::io::stdin().take(4 * 1024 * 1024).read_to_string(&mut input);
     if let Some(u) = parse_input(&input, now_ms()) {
-        let p = usage_path(&current_label());
+        let label = current_label();
+        if !needs_write(read_usage(&label).as_ref(), &u) {
+            return;
+        }
+        let p = usage_path(&label);
         if let Some(dir) = p.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -271,6 +286,16 @@ pub fn cli(args: &[String]) -> i32 {
 mod tests {
     use super::*;
     use crate::local::tests::TempDir;
+
+    #[test]
+    fn same_usage_is_not_rewritten_on_every_redraw() {
+        let w = |p| Some(Window { used_percentage: p, resets_at: Some(1) });
+        let u = |p, t| Usage { five_hour: w(p), seven_day: None, updated_at: t, source: "statusline".into() };
+        assert!(needs_write(None, &u(10.0, 0)));
+        assert!(!needs_write(Some(&u(10.0, 1000)), &u(10.0, 1000 + REWRITE_SAME_MS - 1)));
+        assert!(needs_write(Some(&u(10.0, 1000)), &u(10.0, 1000 + REWRITE_SAME_MS)), "refresh updatedAt");
+        assert!(needs_write(Some(&u(10.0, 1000)), &u(11.0, 1001)), "numbers changed");
+    }
 
     const SAMPLE: &str = "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n  \"hooks\": {\"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"fake-hook --x 'y'\"}]}]},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"if [ -f '/fake/orca.sh' ]; then /bin/sh '/fake/orca.sh'; fi\"\n  },\n  \"theme\": \"dark\"\n}\n";
 

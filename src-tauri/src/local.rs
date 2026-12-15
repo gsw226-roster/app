@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 
 pub const RECENT_MS: u64 = 24 * 3600 * 1000;
 const SUBAGENT_ACTIVE_MS: u64 = 2 * 60 * 1000;
@@ -49,8 +50,7 @@ pub fn discover_config_dirs(home: &Path) -> Vec<ConfigDir> {
     }
     dirs.into_iter()
         .map(|path| {
-            let account_uuid = read_json(&account_file(home, &path))
-                .and_then(|v| v.pointer("/oauthAccount/accountUuid")?.as_str().map(str::to_string));
+            let account_uuid = json_str_cached(&account_file(home, &path), "/oauthAccount/accountUuid");
             ConfigDir { label: label_for_dir(&path), path, account_uuid }
         })
         .collect()
@@ -64,6 +64,32 @@ pub fn account_file(home: &Path, dir: &Path) -> PathBuf {
 
 pub(crate) fn read_json(p: &Path) -> Option<Value> {
     serde_json::from_slice(&fs::read(p).ok()?).ok()
+}
+
+/// File (mtime, size); a change in either means the file must be read again.
+fn file_key(p: &Path) -> Option<(u64, u64)> {
+    let m = fs::metadata(p).ok()?;
+    Some((mtime_ms(p).unwrap_or(0), m.len()))
+}
+
+type StrCache = HashMap<(PathBuf, &'static str), ((u64, u64), Option<String>)>;
+static JSON_STRS: LazyLock<Mutex<StrCache>> = LazyLock::new(Mutex::default);
+
+/// The string at `pointer` in a JSON file, parsed again only when the file's (mtime, size)
+/// changed. `.claude.json` is hundreds of KB and agent files number in the hundreds, and both
+/// are read on every rescan.
+// shortcut: entries for deleted files stay until the app quits; prune if folders churn a lot.
+pub(crate) fn json_str_cached(p: &Path, pointer: &'static str) -> Option<String> {
+    let key = file_key(p)?;
+    let id = (p.to_path_buf(), pointer);
+    if let Some((k, v)) = JSON_STRS.lock().unwrap().get(&id) {
+        if *k == key {
+            return v.clone();
+        }
+    }
+    let v = read_json(p).and_then(|v| v.pointer(pointer)?.as_str().map(str::to_string));
+    JSON_STRS.lock().unwrap().insert(id, (key, v.clone()));
+    v
 }
 
 /// Account label for a Paseo provider, using `~/.paseo/config.json`.
@@ -97,7 +123,7 @@ pub fn paseo_session_links(agents_dir: &Path) -> HashMap<String, String> {
                 stack.push(p);
             } else if p.extension().is_some_and(|x| x == "json") {
                 let Some(id) = p.file_stem().and_then(|s| s.to_str()) else { continue };
-                if let Some(sid) = read_json(&p).and_then(|v| v.pointer("/persistence/sessionId")?.as_str().map(str::to_string)) {
+                if let Some(sid) = json_str_cached(&p, "/persistence/sessionId") {
                     out.insert(id.to_string(), sid);
                 }
             }
@@ -319,24 +345,15 @@ pub fn map_local_status(raw: &str, alive: bool) -> Status {
     }
 }
 
+/// Signal 0 checks a pid without starting a process: ESRCH = gone, EPERM = someone else's.
 #[cfg(unix)]
 pub fn alive_pids(pids: &[u32]) -> HashSet<u32> {
-    if pids.is_empty() {
-        return HashSet::new();
-    }
-    // `ps -p` fails outright on one out-of-range pid, so list all and intersect.
-    let want: HashSet<u32> = pids.iter().copied().collect();
-    std::process::Command::new("ps")
-        .args(["-A", "-o", "pid="])
-        .output()
-        .map(|o| {
-            String::from_utf8_lossy(&o.stdout)
-                .split_whitespace()
-                .filter_map(|x| x.parse().ok())
-                .filter(|p| want.contains(p))
-                .collect()
-        })
-        .unwrap_or_default()
+    let alive = |pid: u32| {
+        let Ok(p) = libc::pid_t::try_from(pid) else { return false };
+        // 0 and negatives address process groups, never one process.
+        p > 0 && (unsafe { libc::kill(p, 0) } == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
+    };
+    pids.iter().copied().filter(|&p| alive(p)).collect()
 }
 
 #[cfg(windows)]
@@ -628,6 +645,29 @@ pub mod tests {
     #[test]
     fn own_pid_is_alive() {
         let me = std::process::id();
-        assert!(alive_pids(&[me, 999_999]).contains(&me));
+        let alive = alive_pids(&[me, 999_999, 0, u32::MAX]);
+        assert_eq!(alive, HashSet::from([me]));
+        // pid 1 belongs to root: kill(1, 0) fails with EPERM but the process exists.
+        assert!(alive_pids(&[1]).contains(&1));
+        let mut child = std::process::Command::new("true").spawn().unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        assert!(!alive_pids(&[pid]).contains(&pid), "reaped child is gone");
+    }
+
+    #[test]
+    fn cached_json_rereads_only_after_a_change() {
+        let t = TempDir::new("jsoncache");
+        let p = t.0.join("a.json");
+        write(&p, r#"{"persistence":{"sessionId":"s1"}}"#);
+        assert_eq!(json_str_cached(&p, "/persistence/sessionId").as_deref(), Some("s1"));
+        // Same size and mtime: served from the cache, so the new value is not seen.
+        let mtime = fs::metadata(&p).unwrap().modified().unwrap();
+        write(&p, r#"{"persistence":{"sessionId":"s2"}}"#);
+        fs::File::options().write(true).open(&p).unwrap().set_modified(mtime).unwrap();
+        assert_eq!(json_str_cached(&p, "/persistence/sessionId").as_deref(), Some("s1"));
+        write(&p, r#"{"persistence":{"sessionId":"s-longer"}}"#);
+        assert_eq!(json_str_cached(&p, "/persistence/sessionId").as_deref(), Some("s-longer"));
+        assert_eq!(json_str_cached(&t.0.join("missing.json"), "/x"), None);
     }
 }

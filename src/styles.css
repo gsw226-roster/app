@@ -884,6 +884,13 @@ button:disabled {
   transform: rotate(-8deg);
 }
 
+/* Hidden window or collapsed notch: nobody is watching, so the loops stop. */
+.is-paused .bot,
+.is-paused .bot-eyes,
+.is-paused .bot-blink {
+  animation-play-state: paused;
+}
+
 @keyframes bot-scan {
   0%,
   14%,

@@ -30,8 +30,11 @@
 //!
 //! Hover is read here from the cursor position, not from web view events (unreliable in a
 //! window that never takes focus): 0.2 s over the strip expands, 0.3 s outside both strip and
-//! panel collapses.
+//! panel collapses. The cursor is sampled every 50 ms only while it is near the window or a
+//! hover timer runs; mouse-move monitors (no permission needed) wake the sampler when the cursor
+//! comes near. Otherwise it wakes every 10 s (screen changes), or never while the setting is off.
 
+use crate::collect::Signal;
 use crate::config::AppConfig;
 use serde::Serialize;
 use std::sync::{Arc, Mutex, RwLock};
@@ -46,6 +49,8 @@ pub const COLLAPSE_MS: u64 = 300;
 /// Longer than the front end's closing motion (250 ms), so the window never cuts the island.
 pub const SHRINK_MS: u64 = 280;
 pub const EVENT: &str = "notch-layout";
+/// Margin around the window inside which the cursor is sampled fast.
+pub const NEAR: f64 = 40.0;
 
 /// Cocoa screen coordinates: points, origin at the bottom left of the primary screen.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -209,6 +214,16 @@ impl State {
         }
     }
 
+    /// Cursor close to the window (strip or open frame), so hover must be sampled fast.
+    pub fn near(&self, x: f64, y: f64) -> bool {
+        self.target().is_some_and(|(f, _)| Rect { x: f.x - NEAR, y: f.y - NEAR, w: f.w + 2.0 * NEAR, h: f.h + 2.0 * NEAR }.contains(x, y))
+    }
+
+    /// A hover delay or the closing motion is running.
+    pub fn pending(&self) -> bool {
+        self.hover.since.is_some() || self.shrink_at.is_some()
+    }
+
     /// One cursor sample. Collapses at once when there is nothing to show.
     pub fn tick(&mut self, now_ms: u64, x: f64, y: f64) {
         match (self.target(), self.notch) {
@@ -228,7 +243,14 @@ impl State {
 
 pub const LABEL: &str = "notch";
 
-pub struct Shared(pub Arc<Mutex<State>>);
+pub struct Shared(pub Arc<Mutex<State>>, pub Arc<Signal>);
+
+/// Wakes the sampler, e.g. after the notch setting changed.
+pub fn wake(app: &AppHandle) {
+    if let Some(s) = app.try_state::<Shared>() {
+        s.1.notify();
+    }
+}
 
 #[tauri::command]
 pub fn notch_set_slots(app: AppHandle, s: tauri::State<Shared>, left: u32, right: u32) -> Option<Layout> {
@@ -261,9 +283,12 @@ fn refresh(app: &AppHandle, s: &Arc<Mutex<State>>) {
 /// starts the cursor and screen polling.
 pub fn start(app: &tauri::App, cfg: Arc<RwLock<AppConfig>>) -> tauri::Result<()> {
     let state = Arc::new(Mutex::new(State { enabled: cfg.read().unwrap().notch, ..Default::default() }));
-    app.manage(Shared(state.clone()));
+    let signal = Arc::new(Signal::default());
+    app.manage(Shared(state.clone(), signal.clone()));
     #[cfg(target_os = "macos")]
-    mac::start(app, cfg, state)?;
+    mac::start(app, cfg, state, signal)?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = signal;
     #[cfg(not(target_os = "macos"))]
     let _ = cfg;
     Ok(())
@@ -272,15 +297,36 @@ pub fn start(app: &tauri::App, cfg: Arc<RwLock<AppConfig>>) -> tauri::Result<()>
 #[cfg(target_os = "macos")]
 mod mac {
     use super::*;
+    use block2::RcBlock;
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
     use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSEvent, NSMainMenuWindowLevel, NSScreen, NSWindow, NSWindowCollectionBehavior};
+    use objc2_app_kit::{NSEvent, NSEventMask, NSMainMenuWindowLevel, NSScreen, NSWindow, NSWindowCollectionBehavior};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
+    use std::cell::RefCell;
+    use std::ptr::NonNull;
     use std::time::Duration;
     use tauri::Emitter;
 
     const POLL: Duration = Duration::from_millis(50);
-    /// Screens are re-read every this many polls (2 s); cheap enough, and no notification wiring.
-    const SCREEN_EVERY: u64 = 40;
+    /// Idle wake-up with the mouse monitors on; also when screens are re-read.
+    const IDLE: Duration = Duration::from_secs(10);
+    /// Idle sampling if the monitors could not be installed.
+    const IDLE_UNMONITORED: Duration = Duration::from_millis(500);
+    const OFF: Duration = Duration::from_secs(3600);
+    const SCREEN_EVERY_MS: u64 = 10_000;
+
+    thread_local! {
+        /// Mouse-move monitors (main thread only), present while the notch setting is on.
+        static MONITORS: RefCell<Vec<Retained<AnyObject>>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// What one tick found, for choosing the next sleep.
+    struct Tick {
+        enabled: bool,
+        active: bool,
+        monitored: bool,
+    }
 
     fn rect(r: NSRect) -> Rect {
         Rect { x: r.origin.x, y: r.origin.y, w: r.size.width, h: r.size.height }
@@ -294,7 +340,7 @@ mod mac {
         })
     }
 
-    pub fn start(app: &tauri::App, cfg: Arc<RwLock<AppConfig>>, state: Arc<Mutex<State>>) -> tauri::Result<()> {
+    pub fn start(app: &tauri::App, cfg: Arc<RwLock<AppConfig>>, state: Arc<Mutex<State>>, signal: Arc<Signal>) -> tauri::Result<()> {
         let w = tauri::WebviewWindowBuilder::new(app, LABEL, tauri::WebviewUrl::App("index.html?view=notch".into()))
             .title("roster notch")
             .transparent(true)
@@ -324,25 +370,84 @@ mod mac {
         state.lock().unwrap().notch = find_notch(mtm);
         let app = app.handle().clone();
         std::thread::spawn(move || {
-            for n in 0u64.. {
-                let (h, s, c) = (app.clone(), state.clone(), cfg.clone());
-                let _ = app.run_on_main_thread(move || tick(&h, &s, &c, n % SCREEN_EVERY == 0));
-                std::thread::sleep(POLL);
+            let mut seen = signal.seen();
+            let mut screens_at = crate::config::now_ms();
+            loop {
+                let now = crate::config::now_ms();
+                let read_screens = now.saturating_sub(screens_at) >= SCREEN_EVERY_MS;
+                if read_screens {
+                    screens_at = now;
+                }
+                let (h, s, c, sig) = (app.clone(), state.clone(), cfg.clone(), signal.clone());
+                let (tx, rx) = std::sync::mpsc::sync_channel(1);
+                let _ = app.run_on_main_thread(move || {
+                    let _ = tx.send(tick(&h, &s, &c, &sig, read_screens));
+                });
+                let wait = match rx.recv_timeout(Duration::from_secs(1)) {
+                    Ok(Some(t)) if !t.enabled => OFF,
+                    Ok(Some(t)) if t.active => {
+                        std::thread::sleep(POLL);
+                        seen = signal.seen();
+                        continue;
+                    }
+                    Ok(Some(t)) if t.monitored => IDLE,
+                    _ => IDLE_UNMONITORED,
+                };
+                seen = signal.wait(seen, wait);
             }
         });
         Ok(())
     }
 
-    fn tick(app: &AppHandle, s: &Arc<Mutex<State>>, cfg: &Arc<RwLock<AppConfig>>, read_screens: bool) {
-        let Some(mtm) = MainThreadMarker::new() else { return };
+    fn on_move(s: &Arc<Mutex<State>>, signal: &Signal) {
+        let p = NSEvent::mouseLocation();
+        if s.lock().unwrap().near(p.x, p.y) {
+            signal.notify();
+        }
+    }
+
+    /// Installs the monitors while the setting is on and removes them when it is off.
+    fn set_monitors(on: bool, s: &Arc<Mutex<State>>, signal: &Arc<Signal>) -> bool {
+        MONITORS.with_borrow_mut(|m| {
+            if !on {
+                for x in m.drain(..) {
+                    // Main thread; each monitor is removed once.
+                    unsafe { NSEvent::removeMonitor(&x) };
+                }
+                return false;
+            }
+            if m.is_empty() {
+                let mask = NSEventMask::MouseMoved | NSEventMask::LeftMouseDragged;
+                let (s1, g1) = (s.clone(), signal.clone());
+                let global = RcBlock::new(move |_: NonNull<NSEvent>| on_move(&s1, &g1));
+                let (s2, g2) = (s.clone(), signal.clone());
+                let local = RcBlock::new(move |e: NonNull<NSEvent>| -> *mut NSEvent {
+                    on_move(&s2, &g2);
+                    e.as_ptr()
+                });
+                m.extend(NSEvent::addGlobalMonitorForEventsMatchingMask_handler(mask, &global));
+                // The handler returns the event unchanged, so our own windows behave as before.
+                m.extend(unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &local) });
+            }
+            !m.is_empty()
+        })
+    }
+
+    fn tick(app: &AppHandle, s: &Arc<Mutex<State>>, cfg: &Arc<RwLock<AppConfig>>, signal: &Arc<Signal>, read_screens: bool) -> Option<Tick> {
+        let mtm = MainThreadMarker::new()?;
+        let enabled = cfg.read().unwrap().notch;
+        let monitored = set_monitors(enabled, s, signal);
+        let active;
         {
             let mut st = s.lock().unwrap();
-            if read_screens {
+            if read_screens && enabled {
                 st.notch = find_notch(mtm);
             }
-            st.enabled = cfg.read().unwrap().notch;
+            st.enabled = enabled;
             let p = NSEvent::mouseLocation();
             st.tick(crate::config::now_ms(), p.x, p.y);
+            // Debug cycling flips on its own clock, so it keeps the fast sampling.
+            active = st.pending() || st.near(p.x, p.y) || (cfg!(debug_assertions) && std::env::var_os("ROSTER_NOTCH_CYCLE").is_some());
             // Debug builds only: keep the panel open, or open and close it every N ms, for
             // screenshots without moving the mouse.
             #[cfg(debug_assertions)]
@@ -357,6 +462,7 @@ mod mac {
             }
         }
         apply(app, s);
+        Some(Tick { enabled, active, monitored })
     }
 
     pub fn apply(app: &AppHandle, s: &Arc<Mutex<State>>) {
@@ -526,6 +632,31 @@ mod tests {
         assert_eq!(s.target().unwrap().0, open);
         s.tick(1300 + SHRINK_MS, 100.0, 100.0);
         assert_eq!(s.target().unwrap().0.h, 32.0);
+    }
+
+    #[test]
+    fn fast_sampling_only_near_the_window_or_while_timing() {
+        let mut s = State { enabled: true, notch: Some(notch()), ..Default::default() };
+        s.set_slots(2, 1);
+        s.set_panel_height(300.0);
+        assert!(s.near(700.0, 956.0), "on the strip");
+        assert!(s.near(700.0, 956.0 - 32.0 - NEAR + 1.0), "just below it");
+        assert!(!s.near(700.0, 800.0), "where the closed panel would be");
+        assert!(!s.near(100.0, 500.0));
+        assert!(!s.pending());
+        s.tick(0, 700.0, 950.0);
+        assert!(s.pending(), "expand delay running");
+        s.tick(250, 700.0, 950.0);
+        assert!(s.hover.expanded && !s.pending());
+        assert!(s.near(700.0, 800.0), "open panel counts");
+        s.tick(300, 100.0, 100.0);
+        assert!(s.pending(), "collapse delay running");
+        s.tick(700, 100.0, 100.0);
+        assert!(!s.hover.expanded && s.pending(), "closing motion");
+        s.tick(700 + SHRINK_MS, 100.0, 100.0);
+        assert!(!s.pending());
+        s.enabled = false;
+        assert!(!s.near(700.0, 956.0), "setting off");
     }
 
     #[test]

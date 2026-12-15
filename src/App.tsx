@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { Avatar, accountClass } from "./Avatar";
 import { Settings } from "./Settings";
 import { Accounts } from "./Accounts";
@@ -30,33 +31,49 @@ import { FOLD_STORE, foldAll, foldSummary, pruneFold, readFold, rowKey, toggleKe
 import type { Fold } from "./fold";
 import type { Account, CrewMember, Snapshot, Subagent, UsageWindow } from "./types";
 
-const POLL_MS = 2000;
-
+/** The backend pushes a snapshot only when its content changed; the first one is fetched. */
 export function useSnapshot(): Snapshot | null {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   useEffect(() => {
     let alive = true;
-    const tick = () =>
-      invoke<Snapshot>("get_snapshot")
-        .then((s) => alive && setSnap(s))
-        .catch(() => {});
-    tick();
-    const t = setInterval(tick, POLL_MS);
+    const un = listen<Snapshot>("snapshot", (e) => alive && setSnap(e.payload));
+    invoke<Snapshot>("get_snapshot")
+      .then((s) => alive && setSnap((cur) => cur ?? s))
+      .catch(() => {});
     return () => {
       alive = false;
-      clearInterval(t);
+      void un.then((f) => f());
     };
   }, []);
   return snap;
 }
 
-export function useNow(): number {
+/** Ticks every 30 s while `running`, and catches up at once when it resumes. */
+export function useNow(running = true): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
-  }, []);
+  }, [running]);
   return now;
+}
+
+/** False while the page is hidden: window closed, minimized or covered. */
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
+  useEffect(() => {
+    const on = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+  return visible;
+}
+
+/** Stops the bots' looping motion (see `.is-paused` in styles.css). */
+export function pauseMotion(paused: boolean) {
+  document.documentElement.classList.toggle("is-paused", paused);
 }
 
 function AccountLabel({ account }: { account: string | null }) {
@@ -392,7 +409,15 @@ function useFold(snap: Snapshot | null) {
 
 export default function App() {
   const snap = useSnapshot();
-  const now = useNow();
+  const visible = usePageVisible();
+  const now = useNow(visible);
+  const reported = useRef(false);
+  useEffect(() => {
+    pauseMotion(!visible);
+    // Only changes are reported: the backend starts from the launch flag (`--hidden`).
+    if (reported.current) void invoke("set_visible", { visible }).catch(() => {});
+    reported.current = true;
+  }, [visible]);
   const [showArchived, setShowArchived] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);

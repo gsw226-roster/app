@@ -18,13 +18,17 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, RunEvent, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 struct Shared {
     cfg: Arc<RwLock<AppConfig>>,
     snapshot: Arc<Mutex<Snapshot>>,
+    activity: Arc<collect::Activity>,
 }
+
+/// Event carrying a `Snapshot`, sent to every window only when its content changed.
+pub const SNAPSHOT_EVENT: &str = "snapshot";
 
 #[tauri::command]
 fn get_snapshot(s: State<Shared>) -> Snapshot {
@@ -37,10 +41,17 @@ fn get_config(s: State<Shared>) -> AppConfig {
 }
 
 #[tauri::command]
-fn set_config(s: State<Shared>, cfg: AppConfig) -> Result<(), String> {
+fn set_config(app: AppHandle, s: State<Shared>, cfg: AppConfig) -> Result<(), String> {
     config::save(&cfg).map_err(|e| e.to_string())?;
     *s.cfg.write().unwrap() = cfg;
+    notch::wake(&app);
     Ok(())
+}
+
+/// The main window's page became visible or hidden (minimized, covered, closed).
+#[tauri::command]
+fn set_visible(s: State<Shared>, visible: bool) {
+    s.activity.set_visible(visible);
 }
 
 #[tauri::command]
@@ -160,6 +171,7 @@ fn open_main(app: AppHandle) {
 }
 
 fn show_main(app: &AppHandle) {
+    app.state::<Shared>().activity.set_visible(true);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -221,23 +233,27 @@ fn start_sync(cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<Mutex<Snapshot>>, remot
     });
 }
 
-fn start_collectors(app: AppHandle, cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<Mutex<Snapshot>>) {
+fn start_collectors(app: AppHandle, cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<Mutex<Snapshot>>, activity: Arc<collect::Activity>) {
     let hosts: Arc<Mutex<HashMap<String, Host>>> = Arc::default();
     let remote: Arc<Mutex<Vec<(String, sync::HostFile)>>> = Arc::default();
     start_sync(cfg.clone(), snapshot.clone(), remote.clone());
     let ids: Vec<String> = cfg.read().unwrap().hosts.iter().map(|h| h.id.clone()).collect();
     for id in ids {
-        let (cfg, hosts) = (cfg.clone(), hosts.clone());
+        let (cfg, hosts, activity) = (cfg.clone(), hosts.clone(), activity.clone());
         std::thread::spawn(move || {
             let mut poller = collect::HostPoller::default();
+            let mut shown = activity.shown.seen();
             loop {
                 let c = cfg.read().unwrap().clone();
                 let Some(hc) = c.hosts.iter().find(|h| h.id == id) else { return };
-                let host = poller.poll(hc, &c.paseo_bin, |early| {
+                let host = poller.poll(hc, &c.paseo_bin, activity.visible(), |early| {
                     hosts.lock().unwrap().insert(id.clone(), early);
+                    activity.dirty.notify();
                 });
                 hosts.lock().unwrap().insert(id.clone(), host);
-                std::thread::sleep(poller.next_delay());
+                activity.dirty.notify();
+                // Showing the window cuts the wait short, so it gets fresh data at once.
+                shown = activity.shown.wait(shown, poller.next_delay(activity.visible()));
             }
         });
     }
@@ -245,13 +261,19 @@ fn start_collectors(app: AppHandle, cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<M
         let mut local = collect::LocalState::default();
         let mut notifier = notify::Notifier::default();
         let home = config::home();
+        let (mut dirty, mut shown) = (activity.dirty.seen(), activity.shown.seen());
         loop {
             let c = cfg.read().unwrap().clone();
             let current: Vec<Host> = {
                 let map = hosts.lock().unwrap();
                 c.hosts.iter().map(|h| map.get(&h.id).cloned().unwrap_or_else(|| placeholder(h))).collect()
             };
-            let mut snap = collect::assemble(current, &mut local, &home);
+            let visible = activity.visible();
+            // A rescan right after the window appears; otherwise when due.
+            let g = activity.shown.seen();
+            let just_shown = g != shown;
+            shown = g;
+            let mut snap = collect::assemble(current, &mut local, &home, visible, just_shown);
             for n in notifier.update(&snap, &c.notify) {
                 if let Err(e) = app.notification().builder().title(&n.title).body(&n.body).show() {
                     eprintln!("알림을 보내지 못했습니다: {e}");
@@ -259,8 +281,16 @@ fn start_collectors(app: AppHandle, cfg: Arc<RwLock<AppConfig>>, snapshot: Arc<M
             }
             // Merged after notifying: synced data is minutes old and should not raise alerts.
             sync::merge_remote(&mut snap, &remote.lock().unwrap());
-            *snapshot.lock().unwrap() = snap;
-            std::thread::sleep(Duration::from_secs(2));
+            let changed = {
+                let mut cur = snapshot.lock().unwrap();
+                let changed = !collect::same_content(&cur, &snap);
+                *cur = snap.clone();
+                changed
+            };
+            if changed {
+                let _ = app.emit(SNAPSHOT_EVENT, &snap);
+            }
+            dirty = activity.dirty.wait(dirty, collect::until_rescan(&local, visible));
         }
     });
 }
@@ -272,10 +302,11 @@ pub fn run() {
         hosts: cfg.read().unwrap().hosts.iter().map(placeholder).collect(),
         ..Default::default()
     }));
-    let shared = Shared { cfg: cfg.clone(), snapshot: snapshot.clone() };
     // Login start passes `--hidden`: stay in the tray. The window is created hidden (see
     // tauri.conf.json) and shown here otherwise, so it never flashes.
     let hidden = std::env::args().any(|a| a == autostart::HIDDEN_ARG);
+    let activity = Arc::new(collect::Activity::new(!hidden));
+    let shared = Shared { cfg: cfg.clone(), snapshot: snapshot.clone(), activity: activity.clone() };
     let app = tauri::Builder::default()
         // Registered first: a second launch (by hand while login start already runs it) only
         // brings the running window forward, so two copies never collect and sync at once.
@@ -288,7 +319,7 @@ pub fn run() {
             if !hidden {
                 show_main(app.handle());
             }
-            start_collectors(app.handle().clone(), cfg.clone(), snapshot.clone());
+            start_collectors(app.handle().clone(), cfg.clone(), snapshot.clone(), activity.clone());
             Ok(())
         })
         .on_window_event(|w, e| {
@@ -296,12 +327,16 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = e {
                 api.prevent_close();
                 let _ = w.hide();
+                if w.label() == "main" {
+                    w.state::<Shared>().activity.set_visible(false);
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             get_config,
             set_config,
+            set_visible,
             open_agent,
             copy_text,
             statusline_status,
