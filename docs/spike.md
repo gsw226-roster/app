@@ -164,3 +164,23 @@
 - `-p` 세션은 끝나면 `sessions/<pid>.json`이 남지 않아 거기서는 확인하지 못했다.
 - `agentSetting`은 `name`과 같은 값이다. 앱은 이 줄을 읽어 세션의 직원으로 쓴다(직원 id일 때만).
 - 확인한 시점의 다른 세션 트랜스크립트에는 이 줄이 없었다. `--agent` 없이 연 세션에는 쓰지 않는 것으로 보인다.
+
+## 9. 배터리: Paseo 호출 비용과 데몬 직접 연결 (2026-12-15)
+
+측정: Mac(M3), Paseo 0.19.2, 설치본 roster(이 작업 전 빌드). 창을 닫은 상태, 노치 켜짐, claude 에이전트 running 2개와 closed 77개.
+
+- `paseo` CLI는 `ELECTRON_RUN_AS_NODE=1`로 Paseo Helper(Electron)를 매번 새로 띄운다. `ls` 한 번에 약 0.9초, CPU 약 0.3초.
+- 5분 동안 roster가 띄운 Paseo Helper는 487개(자식 CPU 28초 이상), roster 본체 CPU는 15.4초였다. 5초마다 하는 `ls`보다 큰 원인은 closed 에이전트마다 60초에 한 번씩 다시 부르던 `inspect`와 `logs`였다(77개 × 2 / 분).
+- 그래서 끝난 에이전트는 `ls`의 `status`, `updatedAt`, `archivedAt`가 바뀔 때만 다시 읽는다. running 에이전트의 `inspect`는 승인 대기(`pendingPermissions`)가 `inspect`에만 나오므로 `ls`마다 부른다. `logs`(작업 줄)는 창이 보이면 15초, 숨기면 60초에 한 번이다.
+
+### 데몬 직접 연결: 하지 않음
+
+앱 번들의 `@getpaseo/client`(`app.asar` 안 `daemon-client-core.js`)를 읽어 확인했다.
+
+- CLI는 `127.0.0.1:6767` 데몬에 WebSocket으로 붙는다. 첫 메시지 `hello`에 인증(`localCredential` 토큰은 `~/.paseo/local-credential`, 아니면 비밀번호)과 `clientId`를 담는다.
+- 목록은 `fetch_agents_request`이고, `subscribe: {}`를 붙이면 `agent_update`(upsert 또는 삭제)가 계속 밀려온다. 구독 자체는 있으므로 폴링을 없앨 수는 있다.
+- 하지 않은 이유
+  - Rust 쪽에 WebSocket 클라이언트가 없다. Cargo.lock에 `tungstenite` 같은 크레이트가 없어서 새 의존성이 필요하다(이번 작업 범위 밖).
+  - 로컬 인증 토큰을 앱이 읽어야 한다. 지금은 Paseo 비밀값을 파일 경로로만 다루는데, 토큰을 메모리에 들고 다루는 경로가 새로 생긴다.
+  - 메시지는 버전이 붙은 코덱(`codec.parseInbound`)으로 검사되고 0.18에서 0.19 사이에도 바뀌었다. CLI의 `--json` 출력보다 깨지기 쉽다.
+- 위 폴링 간격 조정만으로 Paseo Helper 생성이 크게 줄어서 CLI 경로를 유지한다. 다시 검토한다면 WebSocket 크레이트 추가를 먼저 정하고, CLI는 대체 경로로 남긴다.
