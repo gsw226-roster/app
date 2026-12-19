@@ -7,9 +7,9 @@
 | id | 이름 | 직무 | avatar | 모델 | effort | 미리 불러오는 스킬 | 도구 |
 |---|---|---|---|---|---|---|---|
 | planner | 구름 | 설계·계획 | cloud | opus | medium | superpowers:brainstorming, superpowers:writing-plans, self-grill | 읽기, 문서 쓰기, 웹 (`tools`로 제한) |
-| frontend | 별 | 프런트 구현 | star | opus | medium | frontend-design, vercel-composition-patterns, superpowers:test-driven-development | 전부 |
+| frontend | 별 | 프런트 구현 | star | opus | medium | frontend-design, vercel-composition-patterns, superpowers:test-driven-development, hallmark | 전부 |
 | backend | 곰 | 백엔드·시스템 구현 | bear | opus | medium | superpowers:test-driven-development, karpathy-guidelines, ponytail:ponytail | 전부 |
-| designer | 푸딩 | 디자인 다듬기 | pudding | opus | medium | impeccable, kill-ai-slop | 전부 |
+| designer | 푸딩 | 디자인 다듬기 | pudding | opus | medium | impeccable, kill-ai-slop, web-design-guidelines | 전부 |
 | reviewer | 코알라 | 코드 리뷰 | koala | opus | medium | ponytail:ponytail-review | 편집 도구 없음 (`disallowedTools`) |
 | debugger | 유령 | 디버깅 | ghost | opus | medium | superpowers:systematic-debugging | 전부 |
 | tester | 문어 | 테스트·QA | octopus | sonnet | medium | interfaces:break, superpowers:verification-before-completion | 전부 |
@@ -19,14 +19,20 @@
 | explorer | 올챙이 | 코드 탐색 | tadpole | sonnet | medium | graphify | Read, Grep, Glob, Bash, Skill |
 | experimenter | 공룡 | 학습·실험 | dino | opus | medium | 없음 | 전부 |
 | lead | 도토리 | 팀장·지휘 | acorn | fable | high | superpowers:dispatching-parallel-agents, paseo | 전부 |
+| motion | 해파리 | 모션·애니메이션 | jellyfish | opus | medium | animate, choreograph, reanimate, review-animations, animation-performance | 전부 |
+| video | 펭귄 | 영상 제작·편집 | penguin | opus | medium | hyperframes, hyperframes-cli, remotion-best-practices | 전부 |
+| explainer | 여우 | 설명 영상·쇼츠 | fox | opus | medium | explainer-video, directing-stickman-videos | 전부 |
+| security | 고슴도치 | 보안 리뷰 | hedgehog | opus | medium | differential-review, sharp-edges, supply-chain-risk-auditor, static-analysis:semgrep (Trail of Bits 플러그인) | 편집 도구 없음 (`disallowedTools`) |
+| desktop-qa | 꽃게 | 데스크톱 앱 QA | crab | sonnet | medium | agent-desktop-macos, superpowers:verification-before-completion | 전부 |
+| refactorer | 달팽이 | 코드 정리 | snail | opus | medium | untangle-codebase, superpowers:verification-before-completion | 전부 |
 
-모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다(`planner`도 추천까지만 하고 결정은 팀장이 한다). 13명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
+모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다(`planner`도 추천까지만 하고 결정은 팀장이 한다). 19명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
 
-`lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다. 팀장의 몸은 고정하지 않는다. 팀장 자리의 세션과 `lead`로 돈 세션은 세션 id로 24종 가운데 하나를 골라 팀장끼리 서로 달라 보인다(표의 `acorn`은 직원 화면에 쓰는 그림이다). 다른 직원의 몸은 표대로 고정이다.
+`lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다. 팀장의 몸은 고정하지 않는다. 팀장 자리의 세션과 `lead`로 돈 세션은 세션 id로 36종 가운데 하나를 골라 팀장끼리 서로 달라 보인다(표의 `acorn`은 직원 화면에 쓰는 그림이다). 다른 직원의 몸은 표대로 고정이다.
 
 표의 스킬은 `useSkills`에 적는다. Claude Code의 `skills`는 직원을 띄울 때마다 스킬 전문을 컨텍스트에 넣는다(직원 하나에 1만~5만 자). 그래서 쓰지 않고, 본문의 "쓰는 스킬" 절에 따라 필요한 단계에서 Skill 도구로 부르게 한다(도구를 `tools`로 제한한 직원은 `Skill`을 넣어 두었다). `useSkills`는 roster만 읽는다.
 
-`description`은 모든 세션의 컨텍스트에 13개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
+`description`은 모든 세션의 컨텍스트에 19개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
 
 ## 파일 형식
 
@@ -53,7 +59,7 @@ avatar: koala
 - 목록은 `useSkills:` 다음 줄부터 `  - 이름`. `skills:`는 쓰지 않는다(테스트가 막는다).
 - Claude Code가 읽는 항목: `name`(파일 이름과 같은 영문 id), `description`, `model`, `effort`(`low`~`max`), `color`, `tools` 또는 `disallowedTools`(쉼표로 구분한 문자열), `permissionMode`.
 - roster가 읽는 항목: `displayName`(한글 이름), `role`(화면에 그대로 보이는 직무), `useSkills`(직원 화면에 보이는 스킬), `avatar`(`src/avatars.ts`의 몸 키, 직원끼리 겹치지 않게).
-- `color`는 Claude Code가 8가지만 받아서 13명 중 몇은 같은 색을 쓴다.
+- `color`는 Claude Code가 8가지만 받아서 19명 중 몇은 같은 색을 쓴다.
 
 ## 직원을 추가하거나 고치기
 
@@ -83,3 +89,9 @@ grep 'does not recognize' "$P/debug.log"   # 직원마다 "displayName", "role",
 스킬이 실제로 불러와지는지는 그 직원을 한 번 띄우고 로그에서 `Preloaded skill`을 찾는다.
 
 2026-11-28 확인 결과(Claude Code 2.1.332, Mac): 12명 모두 인식, 무시된 항목은 roster용 3개뿐. `writer`를 띄워 `humanize-scan`, `interfaces:better-writing`이 미리 불러와지는 것을 로그로 봤다. 나머지 직원의 스킬은 파일이 있는지만 확인했다.
+
+## 같은 분야 직원 나누기 (2026-12-19)
+
+같은 분야를 둘이 나눠 맡는 경우: 디자인은 `designer`(기존 화면 다듬기)와 `motion`(애니메이션), 영상은 `video`(HyperFrames, Remotion 제작과 편집)와 `explainer`(설명 영상, 졸라맨 쇼츠), 리뷰는 `reviewer`(일반)와 `security`(보안), QA는 `tester`(테스트 코드, 경계값)와 `desktop-qa`(실제 앱 창 조작). `refactorer`는 `reviewer`가 찾은 중복과 파편화를 동작을 바꾸지 않고 정리한다.
+
+새 스킬 출처(2026-12-19 설치, 사용자 전역): reanimate(NiazMorshed2007/reanimate), hyperframes와 hyperframes-cli(heygen-com/hyperframes), explainer-video(doorlessai/explainer-video), directing-stickman-videos(doorlessai/stickman-video-director), hallmark(Nutlope/hallmark)은 `npx skills add -g --agent claude-code`로 `~/.claude/skills`에 넣었다. Trail of Bits 플러그인 4개(static-analysis, differential-review, sharp-edges, supply-chain-risk-auditor)는 `claude plugin install <이름>@trailofbits`. choreograph, review-animations, animation-performance, web-design-guidelines, untangle-codebase는 `~/.agents/skills`에 이미 있던 것을 `~/.claude/skills`에 링크했다. reanimate, explainer-video, directing-stickman-videos는 처음 쓸 때 bun, Node 패키지, Chromium, ffmpeg 준비가 필요할 수 있다(직원은 설치하지 않고 보고한다).

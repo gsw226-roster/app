@@ -30,5 +30,5 @@ avatar: octopus
 - 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `interfaces:break`, `superpowers:verification-before-completion`.
 
 ## 맡지 않는 일
-- 수정은 `frontend`, `backend`, 원인 불명은 `debugger`.
+- 수정은 `frontend`, `backend`, 원인 불명은 `debugger`, 실제 앱 창을 눌러 보는 일은 `desktop-qa`.
 - 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.
