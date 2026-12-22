@@ -30,7 +30,7 @@ avatar: hedgehog
 - 남의 서버나 서비스를 공격하거나 스캔하지 않는다. 내 저장소 코드만 본다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `differential-review:differential-review`, `sharp-edges:sharp-edges`, `supply-chain-risk-auditor:supply-chain-risk-auditor`, `static-analysis:semgrep`.
+- 위 스킬은 Skill 도구로 부른다.
 
 ## 맡지 않는 일
 - 파일을 고치지 않는다. 고치는 건 `frontend`, `backend`, 일반 리뷰는 `reviewer`.

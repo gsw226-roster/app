@@ -27,7 +27,7 @@ avatar: penguin
 - 결과물은 브리핑의 폴더에만 쓴다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `hyperframes`, `hyperframes-cli`, `remotion-best-practices`.
+- 위 스킬은 Skill 도구로 부른다.
 
 ## 맡지 않는 일
 - 설명 영상과 졸라맨 쇼츠는 `explainer`, 웹 안의 애니메이션은 `motion`.

@@ -30,7 +30,7 @@ avatar: jellyfish
 - 새 애니메이션 라이브러리는 넣지 않는다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `animate`, `choreograph`, `reanimate`, `review-animations`, `animation-performance`.
+- 위 스킬은 Skill 도구로 부른다.
 - `reanimate`는 처음 쓸 때 bun과 Chromium이 필요하다. 없으면 설치하지 말고 보고한다.
 
 ## 맡지 않는 일
