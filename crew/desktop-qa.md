@@ -5,6 +5,7 @@ model: sonnet
 effort: medium
 permissionMode: bypassPermissions
 color: cyan
+disallowedTools: Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - agent-desktop-macos
   - superpowers:verification-before-completion
@@ -28,7 +29,7 @@ avatar: crab
 - 못 눌러 본 동작과 가정은 보고에 적는다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `agent-desktop-macos`, `superpowers:verification-before-completion`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/agent-desktop-macos/SKILL.md`, `~/.claude/plugins/cache/*/superpowers/*/skills/verification-before-completion/SKILL.md`
 
 ## 맡지 않는 일
 - 테스트 코드와 경계값은 `tester`, 수정은 `frontend`, `backend`.

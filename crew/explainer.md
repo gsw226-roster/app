@@ -5,6 +5,7 @@ model: opus
 effort: medium
 permissionMode: bypassPermissions
 color: yellow
+disallowedTools: Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - explainer-video
   - directing-stickman-videos
@@ -26,7 +27,7 @@ avatar: fox
 - 학교 과제로 제출할 영상은 만들지 않는다.
 
 ## 쓰는 스킬
-- 위 스킬은 Skill 도구로 부른다.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/{explainer-video,directing-stickman-videos}/SKILL.md`
 - 둘 다 처음 쓸 때 Node, Python, ffmpeg 준비가 필요할 수 있다. 없으면 설치하지 말고 보고한다.
 
 ## 맡지 않는 일

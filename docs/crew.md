@@ -4,7 +4,7 @@
 
 ## 직원 명단
 
-| id | 이름 | 직무 | avatar | 모델 | effort | 미리 불러오는 스킬 | 도구 |
+| id | 이름 | 직무 | avatar | 모델 | effort | 쓰는 스킬 | 도구 |
 |---|---|---|---|---|---|---|---|
 | planner | 구름 | 설계·계획 | cloud | opus | medium | superpowers:brainstorming, superpowers:writing-plans, self-grill | 읽기, 문서 쓰기, 웹 (`tools`로 제한) |
 | frontend | 별 | 프런트 구현 | star | opus | medium | frontend-design, vercel-composition-patterns, superpowers:test-driven-development, hallmark | 전부 |
@@ -12,25 +12,27 @@
 | designer | 푸딩 | 디자인 다듬기 | pudding | opus | medium | impeccable, kill-ai-slop, web-design-guidelines | 전부 |
 | reviewer | 코알라 | 코드 리뷰 | koala | opus | medium | ponytail:ponytail-review | 편집 도구 없음 (`disallowedTools`) |
 | debugger | 유령 | 디버깅 | ghost | opus | medium | superpowers:systematic-debugging | 전부 |
-| tester | 문어 | 테스트·QA | octopus | sonnet | medium | interfaces:break, superpowers:verification-before-completion | 전부 |
+| tester | 문어 | 테스트·QA | octopus | sonnet | medium | superpowers:verification-before-completion | 전부 |
 | researcher | 박쥐 | 조사 | bat | sonnet | medium | aside-browser, qmd | 편집 도구 없음 (`disallowedTools`) |
-| writer | 모찌 | 문서·윤문 | mochi | sonnet | medium | humanize-scan, interfaces:better-writing | 읽기, 편집, Bash, Skill (`tools`로 제한) |
+| writer | 모찌 | 문서·윤문 | mochi | sonnet | medium | humanize-scan, interfaces:better-writing | 읽기, 편집, Bash (`tools`로 제한) |
 | releaser | 강아지 | 통합·릴리스 | puppy | sonnet | medium | superpowers:finishing-a-development-branch, superpowers:verification-before-completion | 전부 |
-| explorer | 올챙이 | 코드 탐색 | tadpole | sonnet | medium | graphify | Read, Grep, Glob, Bash, Skill |
+| explorer | 올챙이 | 코드 탐색 | tadpole | sonnet | medium | graphify | Read, Grep, Glob, Bash |
 | experimenter | 공룡 | 학습·실험 | dino | opus | medium | 없음 | 전부 |
 | lead | 도토리 | 팀장·지휘 | acorn | fable | high | superpowers:dispatching-parallel-agents, paseo | 전부 |
-| motion | 해파리 | 모션·애니메이션 | jellyfish | opus | medium | animate, choreograph, reanimate, review-animations, animation-performance | 전부 |
+| motion | 해파리 | 모션·애니메이션 | jellyfish | opus | medium | animate, choreograph, reanimate, animation-performance | 전부 |
 | video | 펭귄 | 영상 제작·편집 | penguin | opus | medium | hyperframes, hyperframes-cli, remotion-best-practices | 전부 |
 | explainer | 여우 | 설명 영상·쇼츠 | fox | opus | medium | explainer-video, directing-stickman-videos | 전부 |
 | security | 고슴도치 | 보안 리뷰 | hedgehog | opus | medium | differential-review, sharp-edges, supply-chain-risk-auditor, static-analysis:semgrep (Trail of Bits 플러그인) | 편집 도구 없음 (`disallowedTools`) |
 | desktop-qa | 꽃게 | 데스크톱 앱 QA | crab | sonnet | medium | agent-desktop-macos, superpowers:verification-before-completion | 전부 |
-| refactorer | 달팽이 | 코드 정리 | snail | opus | medium | untangle-codebase, superpowers:verification-before-completion | 전부 |
+| refactorer | 달팽이 | 코드 정리 | snail | opus | medium | superpowers:verification-before-completion | 전부 |
 
 모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다(`planner`도 추천까지만 하고 결정은 팀장이 한다). 19명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
 
 `lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다. 팀장의 몸은 고정하지 않는다. 팀장 자리의 세션과 `lead`로 돈 세션은 세션 id로 36종 가운데 하나를 골라 팀장끼리 서로 달라 보인다(표의 `acorn`은 직원 화면에 쓰는 그림이다). 다른 직원의 몸은 표대로 고정이다.
 
-표의 스킬은 `useSkills`에 적는다. Claude Code의 `skills`는 직원을 띄울 때마다 스킬 전문을 컨텍스트에 넣는다(직원 하나에 1만~5만 자). 그래서 쓰지 않고, 본문의 "쓰는 스킬" 절에 따라 필요한 단계에서 Skill 도구로 부르게 한다(도구를 `tools`로 제한한 직원은 `Skill`을 넣어 두었다). `useSkills`는 roster만 읽는다.
+표의 "전부"는 팀장만 말 그대로 전부다. 직원은 `Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin`을 뺀다. `Skill` 도구가 있으면 설치된 스킬 120개의 목록이 띄울 때마다 약 11k토큰 들어가서, 직원은 본문에 적힌 `SKILL.md`를 필요할 때 직접 읽는다(테스트가 막는다). MCP와 웹 도구는 그대로다. `skills`도 전문을 미리 넣으므로 쓰지 않는다. `useSkills`는 roster만 읽는다.
+
+직원 18명을 서브에이전트로 한 번씩 띄운 첫 요청의 합계는 440,864토큰에서 198,833토큰으로 55% 줄었다(2026-12-22, Claude Code 2.1.355, roster 폴더의 CLAUDE.md 포함).
 
 `description`은 모든 세션의 컨텍스트에 19개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
 
@@ -60,7 +62,7 @@ description: "맡는 일 한 줄과 맡지 않는 일. 80자 안."
 model: opus
 effort: medium
 color: green
-disallowedTools: Write, Edit, NotebookEdit
+disallowedTools: Write, Edit, NotebookEdit, Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - ponytail:ponytail-review
 displayName: 코알라
@@ -90,8 +92,9 @@ avatar: koala
 
 - 개인 스킬: `~/.claude/skills/<이름>/SKILL.md`. 이름은 그대로 쓴다(`brainstorming`).
 - 플러그인 스킬: `~/.claude/settings.json`의 `enabledPlugins`에 켜진 플러그인의 `~/.claude/plugins/cache/<마켓>/<플러그인>/<버전>/skills/<이름>/SKILL.md`. 이름은 `<플러그인>:<이름>`으로 쓴다(`interfaces:better-writing`). 같은 스킬이 개인 스킬에도 있으면 개인 쪽 이름을 쓴다.
-- `SKILL.md` frontmatter에 `disable-model-invocation: true`가 있으면 미리 불러올 수 없다(예: `humanize`).
-- 다른 에이전트를 띄워야 하는 스킬은 서브에이전트 안에서 제대로 돌지 않는다. 서브에이전트는 다른 서브에이전트를 띄울 수 없다(예: `humanize-korean`).
+- `SKILL.md` frontmatter에 `disable-model-invocation: true`가 있으면 사용자만 부를 수 있는 스킬이라 직원에게 넣지 않는다. `review-animations`, `untangle-codebase`, `interfaces:break`가 그래서 빠졌다(전에는 불러도 오류가 났다).
+- 다른 에이전트를 꼭 띄워야 하는 스킬은 직원에게 넣지 않는다. 직원에게는 `Agent` 도구가 없다(예: `humanize-korean`).
+- 본문에는 경로로 적는다. 플러그인은 버전 자리에 `*`를 쓴다: `~/.claude/plugins/cache/*/superpowers/*/skills/<이름>/SKILL.md`.
 
 ## 확인하기
 
@@ -103,7 +106,7 @@ cd "$P" && claude -p --model haiku --debug-file "$P/debug.log" "List the names o
 grep 'does not recognize' "$P/debug.log"   # 직원마다 "displayName", "role", "avatar"만 나와야 한다
 ```
 
-스킬이 실제로 불러와지는지는 그 직원을 한 번 띄우고 로그에서 `Preloaded skill`을 찾는다.
+스킬을 실제로 읽는지는 그 직원에게 작은 일을 시키고 `--output-format stream-json --verbose` 출력에서 `SKILL.md`를 읽는 명령을 찾는다.
 
 2026-11-28 확인 결과(Claude Code 2.1.332, Mac): 12명 모두 인식, 무시된 항목은 roster용 3개뿐. `writer`를 띄워 `humanize-scan`, `interfaces:better-writing`이 미리 불러와지는 것을 로그로 봤다. 나머지 직원의 스킬은 파일이 있는지만 확인했다.
 

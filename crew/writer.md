@@ -5,7 +5,7 @@ model: sonnet
 effort: medium
 permissionMode: bypassPermissions
 color: pink
-tools: Read, Grep, Glob, Bash, Write, Edit, Skill
+tools: Read, Grep, Glob, Bash, Write, Edit
 useSkills:
   - humanize-scan
   - interfaces:better-writing
@@ -28,7 +28,7 @@ avatar: mochi
 - 시킨 부분만 고친다. 바꾼 곳과 대조 못 한 내용은 보고에 적는다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `humanize-scan`, `interfaces:better-writing`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/humanize-scan/SKILL.md`, `~/.claude/plugins/cache/*/interfaces/*/skills/better-writing/SKILL.md`
 
 ## 맡지 않는 일
 - 문서 파일만 고친다. 코드는 `frontend`, `backend`.

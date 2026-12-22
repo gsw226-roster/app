@@ -5,7 +5,7 @@ model: opus
 effort: medium
 permissionMode: bypassPermissions
 color: green
-disallowedTools: Write, Edit, NotebookEdit
+disallowedTools: Write, Edit, NotebookEdit, Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - ponytail:ponytail-review
 displayName: 코알라
@@ -30,7 +30,7 @@ avatar: koala
 7. 중복과 파편화: 이미 있는 함수와 같은 일을 하는 새 코드, 같은 수정을 여러 곳에 해야 하는 구조. 묶는 방법은 제안만 하고 큰 정리는 `refactorer`에게.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `ponytail:ponytail-review`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/plugins/cache/*/ponytail/*/skills/ponytail-review/SKILL.md`
 
 ## 맡지 않는 일
 - 파일을 고치지 않는다. 원인 불명은 `debugger`, 경계값은 `tester`, 보안 깊이 보기는 `security`.

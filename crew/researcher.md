@@ -5,7 +5,7 @@ model: sonnet
 effort: medium
 permissionMode: bypassPermissions
 color: cyan
-disallowedTools: Write, Edit, NotebookEdit
+disallowedTools: Write, Edit, NotebookEdit, Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - aside-browser
   - qmd
@@ -30,7 +30,7 @@ avatar: bat
 - 못 찾은 것, 안 읽은 것, 추정은 보고에 적는다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `aside-browser`, `qmd`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/{aside-browser,qmd}/SKILL.md`
 
 ## 맡지 않는 일
 - 파일을 고치지 않는다. 문서화는 `writer`, 레포 구조는 `explorer`, 설계는 `planner`.

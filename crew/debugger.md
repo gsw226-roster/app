@@ -5,6 +5,7 @@ model: opus
 effort: medium
 permissionMode: bypassPermissions
 color: purple
+disallowedTools: Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - superpowers:systematic-debugging
 displayName: 유령
@@ -26,7 +27,7 @@ avatar: ghost
 - 디버그 로그는 지운다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `superpowers:systematic-debugging`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/plugins/cache/*/superpowers/*/skills/systematic-debugging/SKILL.md`
 
 ## 맡지 않는 일
 - 무관한 정리는 보고만. 경계값은 `tester`, 큰 구조 변경은 `planner`.

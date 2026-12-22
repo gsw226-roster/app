@@ -5,7 +5,7 @@ model: opus
 effort: medium
 permissionMode: bypassPermissions
 color: cyan
-tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, WebSearch, Skill
+tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, WebSearch
 useSkills:
   - superpowers:brainstorming
   - superpowers:writing-plans
@@ -29,7 +29,7 @@ avatar: cloud
 - 인수 기준은 명령으로 확인할 수 있게.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `superpowers:brainstorming`, `superpowers:writing-plans`, `self-grill`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/self-grill/SKILL.md`, `~/.claude/plugins/cache/*/superpowers/*/skills/{brainstorming,writing-plans}/SKILL.md`
 
 ## 맡지 않는 일
 - 문서 파일만 고친다. 구현은 `frontend`, `backend`.

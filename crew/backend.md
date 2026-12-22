@@ -5,6 +5,7 @@ model: opus
 effort: medium
 permissionMode: bypassPermissions
 color: orange
+disallowedTools: Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - superpowers:test-driven-development
   - karpathy-guidelines
@@ -29,7 +30,7 @@ avatar: bear
 - 시킨 것만 한다. 더 할 일은 보고에만.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `superpowers:test-driven-development`, `karpathy-guidelines`, `ponytail:ponytail`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/plugins/cache/*/superpowers/*/skills/test-driven-development/SKILL.md`, `~/.claude/plugins/cache/*/ponytail/*/skills/ponytail/SKILL.md`, `~/.claude/skills/karpathy-guidelines/SKILL.md`
 
 ## 맡지 않는 일
 - 화면은 `frontend`, 원인 불명은 `debugger`, 릴리스는 `releaser`.

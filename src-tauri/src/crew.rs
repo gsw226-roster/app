@@ -432,8 +432,12 @@ mod tests {
         assert_eq!(defs().len(), embedded::FILES.len());
         for d in defs() {
             // Claude Code loads every listed skill in full at each spawn, so crew files name them
-            // under `useSkills` (only roster reads it) and the member calls them when needed.
+            // under `useSkills` (only roster reads it) and the member reads the file when needed.
             assert!(!d.text.contains("\nskills:"), "{} preloads skills", d.id);
+            // The Skill tool lists every installed skill (about 11k tokens per spawn). Only the lead keeps it.
+            let denied = d.text.lines().any(|l| l.starts_with("disallowedTools:") && l.contains("Skill"));
+            let skill_off = if d.tools.is_empty() { denied } else { !d.tools.iter().any(|t| t == "Skill") };
+            assert!(d.id == "lead" || skill_off, "{} has the Skill tool", d.id);
             assert!(d.description.chars().count() <= 80, "{} description goes into every session", d.id);
         }
     }

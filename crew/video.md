@@ -5,6 +5,7 @@ model: opus
 effort: medium
 permissionMode: bypassPermissions
 color: orange
+disallowedTools: Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - hyperframes
   - hyperframes-cli
@@ -27,7 +28,7 @@ avatar: penguin
 - 결과물은 브리핑의 폴더에만 쓴다.
 
 ## 쓰는 스킬
-- 위 스킬은 Skill 도구로 부른다.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/{hyperframes,hyperframes-cli,remotion-best-practices}/SKILL.md`
 
 ## 맡지 않는 일
 - 설명 영상과 졸라맨 쇼츠는 `explainer`, 웹 안의 애니메이션은 `motion`.

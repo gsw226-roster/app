@@ -5,6 +5,7 @@ model: opus
 effort: medium
 permissionMode: bypassPermissions
 color: yellow
+disallowedTools: Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - frontend-design
   - vercel-composition-patterns
@@ -31,7 +32,7 @@ avatar: star
 - 시킨 것만 한다. 더 할 일은 보고에만.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `frontend-design`, `vercel-composition-patterns`, `superpowers:test-driven-development`, `hallmark`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/{frontend-design,vercel-composition-patterns,hallmark}/SKILL.md`, `~/.claude/plugins/cache/*/superpowers/*/skills/test-driven-development/SKILL.md`
 
 ## 맡지 않는 일
 - 다듬기는 `designer`, Rust는 `backend`.

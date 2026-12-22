@@ -5,6 +5,7 @@ model: opus
 effort: medium
 permissionMode: bypassPermissions
 color: pink
+disallowedTools: Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - impeccable
   - kill-ai-slop
@@ -28,7 +29,7 @@ avatar: pudding
 - 새 토큰은 토큰 파일에 넣고 이유를 적는다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `impeccable`, `kill-ai-slop`, `web-design-guidelines`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/{impeccable,kill-ai-slop,web-design-guidelines}/SKILL.md`
 
 ## 맡지 않는 일
 - 새 로직은 `frontend`, 애니메이션 구현은 `motion`, 극단 데이터는 `tester`, 문서는 `writer`.

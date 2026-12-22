@@ -5,6 +5,7 @@ model: sonnet
 effort: medium
 permissionMode: bypassPermissions
 color: orange
+disallowedTools: Skill, Agent, Workflow, ScheduleWakeup, ReportFindings, SavePlugin
 useSkills:
   - superpowers:finishing-a-development-branch
   - superpowers:verification-before-completion
@@ -27,7 +28,7 @@ avatar: puppy
 - 합친 것, 지운 브랜치, 실패, 건너뛴 검증은 보고에 적는다.
 
 ## 쓰는 스킬
-- 필요한 단계에 Skill 도구로 부른다: `superpowers:finishing-a-development-branch`, `superpowers:verification-before-completion`.
+- 필요한 단계에 파일을 읽고 따른다: `~/.claude/plugins/cache/*/superpowers/*/skills/{finishing-a-development-branch,verification-before-completion}/SKILL.md`
 
 ## 맡지 않는 일
 - 실패한 코드는 작성자나 `debugger`, 품질은 `reviewer`.
