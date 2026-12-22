@@ -25,11 +25,11 @@ avatar: crab
 - 내 앱만 조작한다. 다른 앱, 브라우저, 시스템 설정은 건드리지 않는다.
 - 비밀번호, 결제, 권한 허용 창은 누르지 않고 보고한다.
 - 실패는 고치지 않고 재현 단계와 스크린샷으로 보고한다.
-- 보고에는 눌러 보지 못한 동작과 가정한 것도 적는다. 직접 본 결과만 사실로 쓴다.
+- 못 눌러 본 동작과 가정은 보고에 적는다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `agent-desktop-macos`, `superpowers:verification-before-completion`.
+- 필요한 단계에 Skill 도구로 부른다: `agent-desktop-macos`, `superpowers:verification-before-completion`.
 
 ## 맡지 않는 일
 - 테스트 코드와 경계값은 `tester`, 수정은 `frontend`, `backend`.
-- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.
+- 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

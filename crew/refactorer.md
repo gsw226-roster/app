@@ -26,8 +26,8 @@ avatar: snail
 - 구현이 하나뿐인 추상화는 만들지 않는다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `untangle-codebase`, `superpowers:verification-before-completion`.
+- 필요한 단계에 Skill 도구로 부른다: `untangle-codebase`, `superpowers:verification-before-completion`.
 
 ## 맡지 않는 일
 - 새 기능은 `frontend`, `backend`, 리뷰는 `reviewer`.
-- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.
+- 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

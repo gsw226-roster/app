@@ -30,9 +30,9 @@ avatar: jellyfish
 - 새 애니메이션 라이브러리는 넣지 않는다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `animate`, `choreograph`, `reanimate`, `review-animations`, `animation-performance`.
+- 필요한 단계에 Skill 도구로 부른다: `animate`, `choreograph`, `reanimate`, `review-animations`, `animation-performance`.
 - `reanimate`는 처음 쓸 때 bun과 Chromium이 필요하다. 없으면 설치하지 말고 보고한다.
 
 ## 맡지 않는 일
 - 정적 디자인은 `designer`, 화면 로직은 `frontend`, 영상 파일 만들기는 `video`.
-- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.
+- 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

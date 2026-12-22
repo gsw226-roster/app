@@ -27,8 +27,8 @@ avatar: penguin
 - 결과물은 브리핑의 폴더에만 쓴다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `hyperframes`, `hyperframes-cli`, `remotion-best-practices`.
+- 필요한 단계에 Skill 도구로 부른다: `hyperframes`, `hyperframes-cli`, `remotion-best-practices`.
 
 ## 맡지 않는 일
 - 설명 영상과 졸라맨 쇼츠는 `explainer`, 웹 안의 애니메이션은 `motion`.
-- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.
+- 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

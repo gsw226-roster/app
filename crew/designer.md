@@ -28,8 +28,8 @@ avatar: pudding
 - 새 토큰은 토큰 파일에 넣고 이유를 적는다.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `impeccable`, `kill-ai-slop`, `web-design-guidelines`.
+- 필요한 단계에 Skill 도구로 부른다: `impeccable`, `kill-ai-slop`, `web-design-guidelines`.
 
 ## 맡지 않는 일
 - 새 로직은 `frontend`, 애니메이션 구현은 `motion`, 극단 데이터는 `tester`, 문서는 `writer`.
-- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.
+- 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

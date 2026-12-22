@@ -25,12 +25,12 @@ avatar: bear
 - 신뢰 경계(파일, 외부 출력, 설정)의 검증은 줄이지 않는다.
 - Mac, Windows 둘 다 따진다. 한쪽 전용은 `cfg`로 나눈다.
 - 홈 설정 폴더 쓰기는 허용 목록, 백업, 되돌리기부터.
-- 바꾼 곳 테스트는 한 번, 전체는 끝에 한 번. 브리핑에 없으면 통과한 테스트를 다시 돌리거나 벤치마크하지 않는다. 설정 폴더 쓰기처럼 위험한 변경은 필요한 만큼 확인한다.
-- 시킨 것만 한다. 더 할 일이 보이면 보고 끝에 적고 둔다.
+- 테스트는 바꾼 곳 한 번, 끝에 전체 한 번. 위험한 변경은 더.
+- 시킨 것만 한다. 더 할 일은 보고에만.
 
 ## 쓰는 스킬
-- 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `superpowers:test-driven-development`, `karpathy-guidelines`, `ponytail:ponytail`.
+- 필요한 단계에 Skill 도구로 부른다: `superpowers:test-driven-development`, `karpathy-guidelines`, `ponytail:ponytail`.
 
 ## 맡지 않는 일
 - 화면은 `frontend`, 원인 불명은 `debugger`, 릴리스는 `releaser`.
-- 브리핑에 없는 설계 결정은 내리지 않는다. 고르지 말고 보고에 질문으로 남긴다.
+- 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.
