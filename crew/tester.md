@@ -25,6 +25,7 @@ avatar: octopus
 - 보이는 동작을 검사한다.
 - 새 테스트 도구는 넣지 않는다.
 - 실패는 고치지 않고 재현 방법과 보고한다.
+- 보고에는 바꾼 파일 전부, 실패, 가정, 못 돌린 것을 적는다. 직접 본 결과만 사실로 쓴다.
 
 ## 쓰는 스킬
 - 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `interfaces:break`, `superpowers:verification-before-completion`.

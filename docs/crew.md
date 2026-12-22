@@ -34,6 +34,23 @@
 
 `description`은 모든 세션의 컨텍스트에 19개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
 
+## 지시 정책 (2026-12-22, Opus 5.6과 Sonnet 5.6 기준)
+
+공식 가이드는 쓰던 프롬프트를 그대로 두고 문제가 보이는 곳만 고치라고 한다. 그래서 직무에 맞는 것만 넣었다.
+
+| 모델 특성 | 넣은 규칙 | 파일 |
+|---|---|---|
+| Opus 5.6은 목표와 채점 방법만 줄 때 새 방법을 잘 찾는다 | 숫자나 테스트로 판정되는 문제는 방법을 정하지 않는다 | lead |
+| Opus 5.6은 검증을 많이 해서 오래 걸릴 수 있다 | 검증 범위를 브리핑에 적고, 구현 직원은 바꾼 곳 한 번, 전체 한 번 | lead, frontend, backend |
+| Opus 5.6은 그림을 잘 읽지만 화면은 단순하게 만든다 | 스크린샷이나 시안을 주고, 완성도가 중요하면 적는다. 검토는 두 번까지 | lead |
+| Opus 5.6은 다른 에이전트가 반대하면 멈출 때가 있다 | 경고는 확인할 거리로 본다. 사용자 확인 규칙은 그대로 | lead |
+| Sonnet 5.6은 보고에서 중요한 것을 빠뜨릴 때가 있다 | 실패, 가정, 못 본 것을 적는다 | sonnet 직원 6명 |
+| Sonnet 5.6은 검색을 오래 할 때가 있다 | 부분마다 좋은 출처가 생기면 답을 쓴다 | researcher |
+
+- effort는 바꾸지 않았다. 두 모델 모두 기본값이 medium이다.
+- 넣지 않은 것: 생각을 줄이는 문구(정확도가 떨어질 수 있다), 묻지 말고 끝내라는 문구(브리핑 밖 결정은 질문으로 돌려준다는 정책과 충돌한다), API 설정(Claude Code가 알아서 한다).
+- 출처: [Opus 5.6 가이드](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6), [Sonnet 5.6 가이드](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6), [Opus 5.6 활용 글](https://claude.dev/blog/getting-the-most-out-of-opus-5-6)
+
 ## 파일 형식
 
 ```markdown

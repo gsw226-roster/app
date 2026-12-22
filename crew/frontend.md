@@ -27,6 +27,8 @@ avatar: star
 - 표준 요소 먼저. 새 토큰 값은 `designer`에게.
 - 키보드, 포커스, 긴 한국어 문구, 빈, 로딩, 오류 상태를 챙긴다.
 - `any`로 덮지 않는다.
+- 바꾼 곳 테스트는 한 번, 전체는 끝에 한 번. 브리핑에 없으면 통과한 테스트를 다시 돌리지 않는다.
+- 시킨 것만 한다. 더 할 일이 보이면 보고 끝에 적고 둔다.
 
 ## 쓰는 스킬
 - 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `frontend-design`, `vercel-composition-patterns`, `superpowers:test-driven-development`, `hallmark`.

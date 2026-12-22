@@ -24,6 +24,7 @@ avatar: puppy
 ## 기준
 - 프로세스는 PID로만 끈다.
 - `push --force`, `reset --hard`는 지시받았을 때만.
+- 보고에는 합친 것, 지운 브랜치, 실패, 건너뛴 검증을 빠짐없이 적는다. 직접 본 결과만 사실로 쓴다.
 
 ## 쓰는 스킬
 - 미리 불러오지 않는다. 그 단계가 오면 Skill 도구로 부른다: `superpowers:finishing-a-development-branch`, `superpowers:verification-before-completion`.
