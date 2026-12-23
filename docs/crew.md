@@ -53,6 +53,22 @@
 - 넣지 않은 것: 생각을 줄이는 문구(정확도가 떨어질 수 있다), 묻지 말고 끝내라는 문구(브리핑 밖 결정은 질문으로 돌려준다는 정책과 충돌한다), API 설정(Claude Code가 알아서 한다).
 - 출처: [Opus 5.6 가이드](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6), [Sonnet 5.6 가이드](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6), [Opus 5.6 활용 글](https://claude.dev/blog/getting-the-most-out-of-opus-5-6)
 
+## 강제하는 규칙 (2026-12-24)
+
+본문의 규칙은 부탁이라 가끔 빠진다. 기계가 판정할 수 있는 것은 `scripts/crew-guard.py`(`PreToolUse` Bash 훅)가 막는다. `bypassPermissions`에서도 돈다.
+
+| 대상 | 막는 것 |
+|---|---|
+| 직원(`lead`, `releaser`를 뺀 모든 서브에이전트, `orch/*` 브랜치의 세션) | `git push`, `git merge`, `gh pr merge`, `rebase`, `reset --hard`, `branch -D`, main으로 옮기기, main에 커밋 |
+| 읽기만 하는 직원(`reviewer`, `researcher`, `security`, `explorer`) | git으로 바꾸는 명령 전부, `sed -i`, `perl -i` |
+| 모든 세션 | 커밋과 PR의 `Co-Authored-By: Claude`, `Generated with Claude` |
+
+- 설치: `~/.claude/hooks/crew-guard.py`가 이 레포의 스크립트를 가리키는 링크이고, `~/.claude/settings.json`의 `PreToolUse`에 한 줄이 있다. 되돌리려면 그 항목과 링크를 지운다(바꾸기 전 설정은 `settings.json.before-crew-guard-*`).
+- 직원 파일을 고치면 `scripts/install-crew.sh`로 `~/.claude/agents/roster/`에 다시 넣는다. 안 넣으면 직원은 옛 규칙으로 돈다(12-22 수정이 12-24까지 안 들어가 있었다).
+- Paseo 작업자는 직원 파일을 스스로 읽지 않는다. 팀장이 브리핑 첫 줄에 읽으라고 적는다.
+- 못 막는 것: "시킨 것만 한다" 같은 판단 규칙, 읽기만 하는 직원이 `>`로 파일을 쓰는 것. 팀장 검수가 맡는다.
+- 2026-12-24 확인(Claude Code 2.1.355): 임시 프로젝트에서 `backend`의 `git push`, `reviewer`의 `git add -A`가 막혔다. 훅 입력에 `agent_type`, `agent_id`가 들어온다.
+
 ## 파일 형식
 
 ```markdown
