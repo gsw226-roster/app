@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { CSSProperties } from "react";
 import { BODIES } from "./avatars";
 import type { Status } from "./types";
@@ -47,15 +48,30 @@ export function look(id: string, avoid: readonly string[] = []) {
   };
 }
 
-type EyeLook = { left: string; right: string; arc?: boolean };
-/** Each status is a pose of the same capsule eyes, so the change can ease between them. */
-const EYES: Record<Status, EyeLook> = {
-  working: { left: "scale(1, 1.08)", right: "scale(1, 1.08)" },
-  waiting: { left: "translate(0px, -2.4px) scale(1.22)", right: "translate(0px, -2.4px) scale(1.22)" },
-  error: { left: "translate(0px, 0.6px) scale(0.85, 0.62)", right: "translate(0px, 1.2px) scale(0.85, 0.34)" },
-  done: { left: "translate(0px, -0.6px) scale(1, 0.3)", right: "translate(0px, -0.6px) scale(1, 0.3)", arc: true },
-  idle: { left: "translate(0px, 1.1px) scale(1.1, 0.34)", right: "translate(0px, 1.1px) scale(1.1, 0.34)" },
-  unknown: { left: "scale(0.88, 0.8)", right: "scale(0.88, 0.8)" },
+/** Closed eyes, drawn as a line instead of the capsule. Each reads apart from the others at 18px. */
+const LINES = ["smile", "sleep", "wince", "flat"] as const;
+type Line = (typeof LINES)[number];
+const LINE: Partial<Record<Status, Line>> = { done: "smile", idle: "sleep", error: "wince", unknown: "flat" };
+
+/** One closed eye centred on (x, y); `side` is -1 for the left eye, 1 for the right. */
+function linePath(line: Line, side: number, x: number, y: number, k: number): string {
+  if (line === "smile") return `M${x - 2.2 * k} ${y + 1 * k}q${2.2 * k} ${-3.9 * k} ${4.4 * k} 0`;
+  if (line === "sleep") return `M${x - 2.1 * k} ${y + 0.4 * k}q${2.1 * k} ${2.9 * k} ${4.2 * k} 0`;
+  if (line === "flat") return `M${x - 1.7 * k} ${y}h${3.4 * k}`;
+  const out = side * 1.6 * k;
+  return `M${x + out} ${y - 1.9 * k}L${x - out} ${y}L${x + out} ${y + 1.9 * k}`;
+}
+
+/** Each status is a pose of the same capsule eyes, so the change can ease between them.
+ * A status with closed eyes shuts the capsule while its line fades in. */
+const SHUT = "scale(1, 0.25)";
+const POSE: Record<Status, string> = {
+  working: "scale(1, 0.96)",
+  waiting: "translate(0px, -1.2px) scale(1.24, 1.16)",
+  error: SHUT,
+  done: SHUT,
+  idle: SHUT,
+  unknown: SHUT,
 };
 
 export interface AvatarProps {
@@ -69,34 +85,40 @@ export interface AvatarProps {
 
 export function Avatar({ id, status, size = 32, body: wear, avoid }: AvatarProps) {
   const small = size < 24;
+  // Set once the status changes in front of the user, so finishing or failing plays its reaction
+  // then and not on every bot when the list first draws.
+  const [seen, setSeen] = useState({ status, changed: false });
+  if (seen.status !== status) setSeen({ status, changed: true });
   const t = look(id, avoid);
   const body = BODIES.find((b) => b.name === wear) ?? BODIES[t.body];
   const cx = body.x * 32;
   const ey = body.y * 32;
   const signal = status === "working" || status === "waiting" || status === "error";
-  const pose = EYES[status];
-  const k = body.s;
+  const line = LINE[status];
+  // Small bots get still, slightly bigger eyes.
+  const k = small ? body.s * 1.15 : body.s;
+  const at = (s: number) => cx + s * EYE_X * body.s;
+  const pill = (s: number) => ({ x: at(s) - (EYE_W * k) / 2, y: ey - (EYE_H * k) / 2, width: EYE_W * k, height: EYE_H * k, rx: (EYE_W * k) / 2 });
   const eyes = small ? (
-    [-1, 1].map((s) => <rect key={s} className="bot-ink" x={cx + s * EYE_X * k - 2.4 * k} y={ey - 3 * k} width={4.8 * k} height={6 * k} rx={2.4 * k} />)
+    [-1, 1].map((s) =>
+      line ? (
+        <path key={s} className="bot-line" d={linePath(line, s, at(s), ey, k)} style={{ strokeWidth: 2.1 * k }} />
+      ) : (
+        <rect key={s} className="bot-ink bot-eye" {...pill(s)} style={{ transform: POSE[status] }} />
+      ),
+    )
   ) : (
     <g className="bot-eyes">
       <g className="bot-blink">
         {[-1, 1].map((s) => (
           <g key={s}>
-            <rect
-              className="bot-ink bot-eye"
-              x={cx + s * EYE_X * k - (EYE_W * k) / 2}
-              y={ey - (EYE_H * k) / 2}
-              width={EYE_W * k}
-              height={EYE_H * k}
-              rx={(EYE_W * k) / 2}
-              style={{ transform: s < 0 ? pose.left : pose.right, opacity: pose.arc ? 0 : 1 }}
-            />
-            <path
-              className="bot-smile"
-              d={`M${cx + s * EYE_X * k - 2.1 * k} ${ey + 0.8 * k}q${2.1 * k} ${-3.6 * k} ${4.2 * k} 0`}
-              style={{ opacity: pose.arc ? 1 : 0, strokeWidth: 1.9 * k }}
-            />
+            <g className="bot-eye" style={{ transform: POSE[status], opacity: line ? 0 : 1 }}>
+              <rect className="bot-ink" {...pill(s)} />
+              <circle className="bot-glint" cx={at(s) + 0.6 * k} cy={ey - 1.9 * k} r={0.85 * k} style={{ opacity: status === "waiting" ? 1 : 0 }} />
+            </g>
+            {LINES.map((l) => (
+              <path key={l} className="bot-line" d={linePath(l, s, at(s), ey, k)} style={{ opacity: line === l ? 1 : 0, strokeWidth: 1.9 * k }} />
+            ))}
           </g>
         ))}
       </g>
@@ -104,7 +126,7 @@ export function Avatar({ id, status, size = 32, body: wear, avoid }: AvatarProps
   );
   return (
     <span
-      className={`avatar ${small ? "avatar-sm " : ""}is-${status}`}
+      className={`avatar ${small ? "avatar-sm " : ""}is-${status}${seen.changed ? " is-new" : ""}`}
       style={{ width: size, height: size, "--bot-delay": `-${t.delay}ms` } as CSSProperties}
       aria-hidden="true"
     >

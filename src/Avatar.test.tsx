@@ -38,7 +38,7 @@ describe("Avatar", () => {
   it("puts two eyes on a picture, with no outline or head piece", () => {
     for (const id of ids.slice(0, 40)) {
       const html = draw(id, 36, "working");
-      expect(html.match(/class="bot-ink bot-eye"/g)!.length).toBe(2);
+      expect(html.match(/class="bot-eye"/g)!.length).toBe(2);
       expect(html.match(/<img/g)!.length).toBe(1);
       for (const gone of ["bot-acc", "bot-head", "acc-", "stroke-dasharray", "mouth"]) expect(html).not.toContain(gone);
     }
@@ -57,16 +57,21 @@ describe("Avatar", () => {
     }
   });
 
-  it("draws the body and two still eyes below 24px", () => {
+  it("draws two still eyes below 24px, a different pair for every status", () => {
+    const svg = (html: string) => html.match(/<svg.*<\/svg>/)![0];
     for (const id of ids.slice(0, 40)) {
-      const small = draw(id, 18, "waiting");
-      expect(small).toContain("avatar-sm");
-      expect(small).not.toContain("bot-smile");
-      expect(small).not.toContain("bot-eyes");
-      expect(small.match(/<rect/g)!.length).toBe(2);
-      const svg = (html: string) => html.match(/<svg.*<\/svg>/)![0];
-      expect(svg(small)).toBe(svg(draw(id, 18, "idle")));
+      const shown = STATUSES.map((s) => draw(id, 18, s));
+      for (const small of shown) {
+        expect(small).toContain("avatar-sm");
+        expect(small).not.toContain("bot-eyes");
+        expect(small.match(/<(rect|path)/g)!.length).toBe(2);
+      }
+      expect(new Set(shown.map(svg)).size).toBe(STATUSES.length);
     }
+  });
+
+  it("does not play a reaction on the first draw", () => {
+    for (const s of STATUSES) expect(draw("fake-c", 36, s)).not.toContain("is-new");
   });
 
   it("wears a given body, and keeps non-crew ids off the crew's bodies", () => {
