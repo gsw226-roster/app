@@ -31,5 +31,5 @@ avatar: puppy
 - 필요한 단계에 파일을 읽고 따른다: `~/.claude/plugins/cache/*/superpowers/*/skills/{finishing-a-development-branch,verification-before-completion}/SKILL.md`
 
 ## 맡지 않는 일
-- 실패한 코드는 작성자나 `debugger`, 품질은 `reviewer`.
+- 실패한 코드는 작성자나 `builder`, 품질은 `reviewer`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

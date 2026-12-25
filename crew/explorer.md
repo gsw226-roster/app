@@ -27,5 +27,5 @@ avatar: tadpole
 - 못 찾은 것, 안 읽은 곳은 보고에 적는다.
 
 ## 맡지 않는 일
-- 설계 판단은 `planner`, 외부 조사는 `researcher`, 버그 원인은 `debugger`.
+- 설계 판단은 팀장, 외부 조사는 `researcher`, 버그 원인은 `builder`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

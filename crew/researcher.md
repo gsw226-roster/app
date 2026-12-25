@@ -33,5 +33,5 @@ avatar: bat
 - 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/{aside-browser,qmd}/SKILL.md`
 
 ## 맡지 않는 일
-- 파일을 고치지 않는다. 문서화는 `writer`, 레포 구조는 `explorer`, 설계는 `planner`.
+- 파일을 고치지 않는다. 문서화는 `writer`, 레포 구조는 `explorer`, 설계는 팀장.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

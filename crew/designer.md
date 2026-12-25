@@ -32,5 +32,5 @@ avatar: pudding
 - 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/{impeccable,kill-ai-slop,web-design-guidelines}/SKILL.md`
 
 ## 맡지 않는 일
-- 새 로직은 `builder`, 애니메이션 구현은 `motion`, 극단 데이터는 `tester`, 문서는 `writer`.
+- 새 로직과 애니메이션 구현은 `builder`, 극단 데이터는 `tester`, 문서는 `writer`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.
