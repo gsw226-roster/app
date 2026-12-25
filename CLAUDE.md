@@ -18,6 +18,7 @@ Claude 세션을 한 화면에서 보는 개인용 데스크톱 앱. Mac과 Wind
 
 Rust는 `~/.cargo/bin`이 PATH에 없을 수 있다. 빌드는 한 번에 하나만 돌린다(Mac 16GB).
 
+- 고친 것이 실제로 되는지: `.claude/skills/verify/SKILL.md`(`/verify`). 앱을 띄우지 않고 지어낸 데이터로 화면을 찍는다
 - Rust 단위 테스트: `cd src-tauri && cargo test`
 - 프런트 단위 테스트: `npx vitest run`
 - 직원 훅 자체 점검: `python3 scripts/crew-guard.py --test`. `crew/`를 고쳤으면 `scripts/install-crew.sh`로 다시 설치한다
