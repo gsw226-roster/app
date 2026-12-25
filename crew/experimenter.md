@@ -29,5 +29,5 @@ avatar: dino
 - 유료 API, 클라우드 GPU는 확인부터.
 
 ## 맡지 않는 일
-- 앱 기능은 `frontend`, `backend`, 조사는 `researcher`, 오류 원인은 `debugger`.
+- 앱 기능은 `builder`, 조사는 `researcher`, 오류 원인은 `debugger`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

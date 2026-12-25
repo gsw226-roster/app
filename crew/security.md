@@ -33,5 +33,5 @@ avatar: hedgehog
 - 필요한 단계에 파일을 읽고 따른다: `~/.claude/plugins/cache/trailofbits/*/*/skills/{differential-review,sharp-edges,supply-chain-risk-auditor,semgrep}/SKILL.md`
 
 ## 맡지 않는 일
-- 파일을 고치지 않는다. 고치는 건 `frontend`, `backend`, 일반 리뷰는 `reviewer`.
+- 파일을 고치지 않는다. 고치는 건 `builder`, 일반 리뷰는 `reviewer`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

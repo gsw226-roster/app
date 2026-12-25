@@ -32,5 +32,5 @@ avatar: crab
 - 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/agent-desktop-macos/SKILL.md`, `~/.claude/plugins/cache/*/superpowers/*/skills/verification-before-completion/SKILL.md`
 
 ## 맡지 않는 일
-- 테스트 코드와 경계값은 `tester`, 수정은 `frontend`, `backend`.
+- 테스트 코드와 경계값은 `tester`, 수정은 `builder`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

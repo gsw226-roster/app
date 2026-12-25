@@ -88,13 +88,13 @@ def main():
 
 
 def test():
-    worker = dict(agent="backend", subagent=True, current="orch/x-1")
+    worker = dict(agent="builder", subagent=True, current="orch/x-1")
     assert decide("git push origin HEAD", **worker)
     assert decide("cd a && git -C b merge main", **worker)
     assert decide("git reset --hard HEAD~1", **worker)
     assert decide("git checkout main && git pull", **worker)
     assert decide("bash -c 'git push'", **worker)
-    assert decide("git commit -m x", agent="backend", subagent=True, current="main")
+    assert decide("git commit -m x", agent="builder", subagent=True, current="main")
     assert decide("git push", current="orch/x-1"), "Paseo worker: no agent, orch branch"
     assert not decide("git commit -m 'Explain git push and merge rules'", **worker)
     assert not decide("git commit -F - <<'EOF'\nDo not git push here\nEOF", **worker)

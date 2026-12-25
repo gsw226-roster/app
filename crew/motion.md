@@ -34,5 +34,5 @@ avatar: jellyfish
 - `reanimate`는 처음 쓸 때 bun과 Chromium이 필요하다. 없으면 설치하지 말고 보고한다.
 
 ## 맡지 않는 일
-- 정적 디자인은 `designer`, 화면 로직은 `frontend`, 영상 파일 만들기는 `video`.
+- 정적 디자인은 `designer`, 화면 로직은 `builder`, 영상 파일 만들기는 `video`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

@@ -31,5 +31,5 @@ avatar: octopus
 - 필요한 단계에 파일을 읽고 따른다: `~/.claude/plugins/cache/*/superpowers/*/skills/verification-before-completion/SKILL.md`
 
 ## 맡지 않는 일
-- 수정은 `frontend`, `backend`, 원인 불명은 `debugger`, 실제 앱 창을 눌러 보는 일은 `desktop-qa`.
+- 수정은 `builder`, 원인 불명은 `debugger`, 실제 앱 창을 눌러 보는 일은 `desktop-qa`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.

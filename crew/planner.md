@@ -32,5 +32,5 @@ avatar: cloud
 - 필요한 단계에 파일을 읽고 따른다: `~/.claude/skills/self-grill/SKILL.md`, `~/.claude/plugins/cache/*/superpowers/*/skills/{brainstorming,writing-plans}/SKILL.md`
 
 ## 맡지 않는 일
-- 문서 파일만 고친다. 구현은 `frontend`, `backend`.
+- 문서 파일만 고친다. 구현은 `builder`.
 - 설계를 확정하지 않는다. 선택지와 추천을 내고 결정은 팀장이 한다.

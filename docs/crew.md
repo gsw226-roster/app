@@ -7,8 +7,7 @@
 | id | 이름 | 직무 | avatar | 모델 | effort | 쓰는 스킬 | 도구 |
 |---|---|---|---|---|---|---|---|
 | planner | 구름 | 설계·계획 | cloud | opus | medium | superpowers:brainstorming, superpowers:writing-plans, self-grill | 읽기, 문서 쓰기, 웹 (`tools`로 제한) |
-| frontend | 별 | 프런트 구현 | star | opus | medium | frontend-design, vercel-composition-patterns, superpowers:test-driven-development, hallmark | 전부 |
-| backend | 곰 | 백엔드·시스템 구현 | bear | opus | medium | superpowers:test-driven-development, karpathy-guidelines, ponytail:ponytail | 전부 |
+| builder | 곰 | 구현 | bear | opus | medium | superpowers:test-driven-development, karpathy-guidelines, ponytail:ponytail, frontend-design, vercel-composition-patterns, hallmark | 전부 |
 | designer | 푸딩 | 디자인 다듬기 | pudding | opus | medium | impeccable, kill-ai-slop, web-design-guidelines | 전부 |
 | reviewer | 코알라 | 코드 리뷰 | koala | opus | medium | ponytail:ponytail-review | 편집 도구 없음 (`disallowedTools`) |
 | debugger | 유령 | 디버깅 | ghost | opus | medium | superpowers:systematic-debugging | 전부 |
@@ -26,7 +25,7 @@
 | desktop-qa | 꽃게 | 데스크톱 앱 QA | crab | sonnet | medium | agent-desktop-macos, superpowers:verification-before-completion | 전부 |
 | refactorer | 달팽이 | 코드 정리 | snail | opus | medium | superpowers:verification-before-completion | 전부 |
 
-모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다(`planner`도 추천까지만 하고 결정은 팀장이 한다). 19명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
+모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다. `builder`만 목표에 꼭 필요한 수정을 스스로 하고 보고한다(`planner`도 추천까지만 하고 결정은 팀장이 한다). 18명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
 
 `lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다. 팀장의 몸은 고정하지 않는다. 팀장 자리의 세션과 `lead`로 돈 세션은 세션 id로 36종 가운데 하나를 골라 팀장끼리 서로 달라 보인다(표의 `acorn`은 직원 화면에 쓰는 그림이다). 다른 직원의 몸은 표대로 고정이다.
 
@@ -34,7 +33,7 @@
 
 직원 18명을 서브에이전트로 한 번씩 띄운 첫 요청의 합계는 440,864토큰에서 198,833토큰으로 55% 줄었다(2026-12-22, Claude Code 2.1.355, roster 폴더의 CLAUDE.md 포함).
 
-`description`은 모든 세션의 컨텍스트에 19개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
+`description`은 모든 세션의 컨텍스트에 18개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
 
 ## 지시 정책 (2026-12-22, Opus 5.6과 Sonnet 5.6 기준)
 
@@ -43,7 +42,7 @@
 | 모델 특성 | 넣은 규칙 | 파일 |
 |---|---|---|
 | Opus 5.6은 목표와 채점 방법만 줄 때 새 방법을 잘 찾는다 | 숫자나 테스트로 판정되는 문제는 방법을 정하지 않는다 | lead |
-| Opus 5.6은 검증을 많이 해서 오래 걸릴 수 있다 | 검증 범위를 브리핑에 적고, 구현 직원은 바꾼 곳 한 번, 전체 한 번 | lead, frontend, backend |
+| Opus 5.6은 검증을 많이 해서 오래 걸릴 수 있다 | 검증 범위를 브리핑에 적고, 구현 직원은 바꾼 곳 한 번, 전체 한 번 | lead, builder |
 | Opus 5.6은 그림을 잘 읽지만 화면은 단순하게 만든다 | 스크린샷이나 시안을 주고, 완성도가 중요하면 적는다. 검토는 두 번까지 | lead |
 | Opus 5.6은 다른 에이전트가 반대하면 멈출 때가 있다 | 경고는 확인할 거리로 본다. 사용자 확인 규칙은 그대로 | lead |
 | Sonnet 5.6은 보고에서 중요한 것을 빠뜨릴 때가 있다 | 실패, 가정, 못 본 것을 적는다 | sonnet 직원 6명 |
@@ -52,6 +51,24 @@
 - effort는 바꾸지 않았다. 두 모델 모두 기본값이 medium이다.
 - 넣지 않은 것: 생각을 줄이는 문구(정확도가 떨어질 수 있다), 묻지 말고 끝내라는 문구(브리핑 밖 결정은 질문으로 돌려준다는 정책과 충돌한다), API 설정(Claude Code가 알아서 한다).
 - 출처: [Opus 5.6 가이드](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6), [Sonnet 5.6 가이드](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6), [Opus 5.6 활용 글](https://claude.dev/blog/getting-the-most-out-of-opus-5-6)
+
+## 구현 직원 합치기 (2026-12-25)
+
+`frontend`와 `backend`를 `builder` 하나로 합쳤다. roster의 옛 커밋 3개(Rust만, 화면만, 둘 다)를 커밋 전 상태로 되돌려 역할 직원과 `general-purpose`에 3번씩 시키고(Opus 5.6, medium) 원래 커밋의 테스트로 채점했다.
+
+| 작업 | 직원 | 통과 | 평균 시간 | 평균 비용(API 정가) |
+|---|---|---|---|---|
+| Rust만 | backend | 3/3 | 151초 | $0.40 |
+| Rust만 | general-purpose | 3/3 | 106초 | $0.56 |
+| 화면만 | frontend | 3/3 | 81초 | $0.58 |
+| 화면만 | general-purpose | 3/3 | 50초 | $0.58 |
+| 둘 다 | backend 다음 frontend | 3/3 | 295초 | $1.38 |
+| 둘 다 | general-purpose | 2/3 (브리핑의 동점 규칙이 애매했다) | 172초 | $1.14 |
+
+- 나누면 층 사이 문제가 남았다. `tag_crew`가 `crew=lead`를 지워 팀장 규칙이 안 먹는 것을 `general-purpose`는 3번 다 고쳤고, 나눈 쪽은 3번 다 못 고쳤다(2번은 질문으로 넘김, 1번은 모름). 그래서 `builder`는 목표에 필요한 수정을 스스로 한다.
+- 지시문 덕을 본 것은 남겼다: 화면 직접 보기(`frontend` 6번 중 5번, `general-purpose` 0번), 테스트 먼저, `Skill` 도구 빼기.
+- `reviewer`도 위 문제를 3번 다 놓쳐서, 새 값을 끝까지 따라가라는 줄을 넣었다.
+- `builder` 자체는 같은 방식으로 재지 않았다. `debugger`, `refactorer`도 비교하지 않아 그대로 둔다.
 
 ## 강제하는 규칙 (2026-12-24)
 
@@ -64,7 +81,7 @@
 | 모든 세션 | 커밋과 PR의 `Co-Authored-By: Claude`, `Generated with Claude` |
 
 - 설치: `~/.claude/hooks/crew-guard.py`가 이 레포의 스크립트를 가리키는 링크이고, `~/.claude/settings.json`의 `PreToolUse`에 한 줄이 있다. 되돌리려면 그 항목과 링크를 지운다(바꾸기 전 설정은 `settings.json.before-crew-guard-*`).
-- 직원 파일을 고치면 `scripts/install-crew.sh`로 `~/.claude/agents/roster/`에 다시 넣는다. 안 넣으면 직원은 옛 규칙으로 돈다(12-22 수정이 12-24까지 안 들어가 있었다).
+- 직원 파일을 고치면 `scripts/install-crew.sh`로 `~/.claude/agents/roster/`에 다시 넣는다. `crew/`에서 뺀 직원은 이름을 바꿔 백업하고 내린다. 안 넣으면 직원은 옛 규칙으로 돈다(12-22 수정이 12-24까지 안 들어가 있었다).
 - Paseo 작업자는 직원 파일을 스스로 읽지 않는다. 팀장이 브리핑 첫 줄에 읽으라고 적는다.
 - 못 막는 것: "시킨 것만 한다" 같은 판단 규칙, 읽기만 하는 직원이 `>`로 파일을 쓰는 것. 팀장 검수가 맡는다.
 - 2026-12-24 확인(Claude Code 2.1.355): 임시 프로젝트에서 `backend`의 `git push`, `reviewer`의 `git add -A`가 막혔다. 훅 입력에 `agent_type`, `agent_id`가 들어온다.
@@ -94,7 +111,7 @@ avatar: koala
 - 목록은 `useSkills:` 다음 줄부터 `  - 이름`. `skills:`는 쓰지 않는다(테스트가 막는다).
 - Claude Code가 읽는 항목: `name`(파일 이름과 같은 영문 id), `description`, `model`, `effort`(`low`~`max`), `color`, `tools` 또는 `disallowedTools`(쉼표로 구분한 문자열), `permissionMode`.
 - roster가 읽는 항목: `displayName`(한글 이름), `role`(화면에 그대로 보이는 직무), `useSkills`(직원 화면에 보이는 스킬), `avatar`(`src/avatars.ts`의 몸 키, 직원끼리 겹치지 않게).
-- `color`는 Claude Code가 8가지만 받아서 19명 중 몇은 같은 색을 쓴다.
+- `color`는 Claude Code가 8가지만 받아서 18명 중 몇은 같은 색을 쓴다.
 
 ## 직원을 추가하거나 고치기
 

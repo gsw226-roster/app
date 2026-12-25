@@ -29,5 +29,5 @@ avatar: snail
 - 필요한 단계에 파일을 읽고 따른다: `~/.claude/plugins/cache/*/superpowers/*/skills/verification-before-completion/SKILL.md`
 
 ## 맡지 않는 일
-- 새 기능은 `frontend`, `backend`, 리뷰는 `reviewer`.
+- 새 기능은 `builder`, 리뷰는 `reviewer`.
 - 브리핑에 없는 설계 결정은 하지 말고 보고에 질문으로 남긴다.
