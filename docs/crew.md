@@ -18,8 +18,9 @@
 | lead | 도토리 | 팀장·지휘 | acorn | fable | high | superpowers:dispatching-parallel-agents, paseo | 전부 |
 | security | 고슴도치 | 보안 리뷰 | hedgehog | opus | medium | differential-review, sharp-edges, supply-chain-risk-auditor, static-analysis:semgrep (Trail of Bits 플러그인) | 편집 도구 없음 (`disallowedTools`) |
 | desktop-qa | 꽃게 | 데스크톱 앱 QA | crab | sonnet | medium | agent-desktop-macos, superpowers:verification-before-completion | 전부 |
+| cad | 달팽이 | 3D CAD | snail | opus | medium | cadquery, print-prep | 전부 (프린터와 SSH는 훅이 막음) |
 
-모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다. `builder`만 목표에 꼭 필요한 수정을 스스로 하고 보고한다. 12명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
+모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다. `builder`만 목표에 꼭 필요한 수정을 스스로 하고 보고한다. 13명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
 
 `lead`는 일을 나누고 다른 직원을 지휘하는 팀장이다. roster는 프로젝트마다 팀장 자리의 세션을 가장 먼저 보이고, 이름 "도토리"는 실제로 `lead`로 돈 세션에만 붙인다. 팀장의 몸은 고정하지 않는다. 팀장 자리의 세션과 `lead`로 돈 세션은 세션 id로 36종 가운데 하나를 골라 팀장끼리 서로 달라 보인다(표의 `acorn`은 직원 화면에 쓰는 그림이다). 다른 직원의 몸은 표대로 고정이다.
 
@@ -27,7 +28,7 @@
 
 직원 18명을 서브에이전트로 한 번씩 띄운 첫 요청의 합계는 440,864토큰에서 198,833토큰으로 55% 줄었다(2026-12-22, Claude Code 2.1.355, roster 폴더의 CLAUDE.md 포함).
 
-`description`은 모든 세션의 컨텍스트에 12개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
+`description`은 모든 세션의 컨텍스트에 13개가 함께 들어가므로 80자 안으로 쓴다. 자세한 일하는 방식은 본문에 쓴다.
 
 ## 지시 정책 (2026-12-22, Opus 5.6과 Sonnet 5.6 기준)
 
@@ -95,12 +96,15 @@
 |---|---|
 | 직원(`lead`, `releaser`를 뺀 모든 서브에이전트, `orch/*` 브랜치의 세션) | `git push`, `git merge`, `gh pr merge`, `rebase`, `reset --hard`, `branch -D`, main으로 옮기기, main에 커밋 |
 | 읽기만 하는 직원(`reviewer`, `researcher`, `security`, `explorer`) | git으로 바꾸는 명령 전부, `sed -i`, `perl -i` |
+| 모든 서브에이전트와 `orch/*` 세션 | 3D 프린터와 파이(OctoPrint) 주소로 가는 `ssh`, `scp`, `curl` 등 |
+| `cad` | `ssh`, `scp`, `sftp`, `rsync` 전부 |
 | 모든 세션 | 커밋과 PR의 `Co-Authored-By: Claude`, `Generated with Claude` |
 
 - 설치: `~/.claude/hooks/crew-guard.py`가 이 레포의 스크립트를 가리키는 링크이고, `~/.claude/settings.json`의 `PreToolUse`에 한 줄이 있다. 되돌리려면 그 항목과 링크를 지운다(바꾸기 전 설정은 `settings.json.before-crew-guard-*`).
 - 직원 파일을 고치면 `scripts/install-crew.sh`로 `~/.claude/agents/roster/`에 다시 넣는다. `crew/`에서 뺀 직원은 이름을 바꿔 백업하고 내린다. 안 넣으면 직원은 옛 규칙으로 돈다(12-22 수정이 12-24까지 안 들어가 있었다).
 - Paseo 작업자는 직원 파일을 스스로 읽지 않는다. 팀장이 브리핑 첫 줄에 읽으라고 적는다.
 - 못 막는 것: "시킨 것만 한다" 같은 판단 규칙, 읽기만 하는 직원이 `>`로 파일을 쓰는 것. 팀장 검수가 맡는다.
+- 프린터 주소는 저장소가 공개라서 `~/.claude/hooks/printer-hosts.txt`에만 한 줄에 하나씩 적는다. 파이 주소가 바뀌면 이 파일을 고친다. 파일이 없으면 `octopi`만 막는다. 스크립트 파일 안에 숨은 접속과 브라우저 도구는 못 막는다.
 - 2026-12-24 확인(Claude Code 2.1.355): 임시 프로젝트에서 `backend`의 `git push`, `reviewer`의 `git add -A`가 막혔다. 훅 입력에 `agent_type`, `agent_id`가 들어온다.
 
 ## 파일 형식
@@ -128,7 +132,7 @@ avatar: koala
 - 목록은 `useSkills:` 다음 줄부터 `  - 이름`. `skills:`는 쓰지 않는다(테스트가 막는다).
 - Claude Code가 읽는 항목: `name`(파일 이름과 같은 영문 id), `description`, `model`, `effort`(`low`~`max`), `color`, `tools` 또는 `disallowedTools`(쉼표로 구분한 문자열), `permissionMode`.
 - roster가 읽는 항목: `displayName`(한글 이름), `role`(화면에 그대로 보이는 직무), `useSkills`(직원 화면에 보이는 스킬), `avatar`(`src/avatars.ts`의 몸 키, 직원끼리 겹치지 않게).
-- `color`는 Claude Code가 8가지만 받아서 12명 중 몇은 같은 색을 쓴다.
+- `color`는 Claude Code가 8가지만 받아서 13명 중 몇은 같은 색을 쓴다.
 
 ## 직원을 추가하거나 고치기
 
@@ -165,3 +169,9 @@ grep 'does not recognize' "$P/debug.log"   # 직원마다 "displayName", "role",
 같은 분야를 둘이 나눠 맡는 경우: 리뷰는 `reviewer`(일반)와 `security`(보안), QA는 `tester`(테스트 코드, 경계값)와 `desktop-qa`(실제 앱 창 조작).
 
 새 스킬 출처(2026-12-19 설치, 사용자 전역): reanimate(NiazMorshed2007/reanimate), hyperframes와 hyperframes-cli(heygen-com/hyperframes), explainer-video(doorlessai/explainer-video), directing-stickman-videos(doorlessai/stickman-video-director), hallmark(Nutlope/hallmark)은 `npx skills add -g --agent claude-code`로 `~/.claude/skills`에 넣었다. Trail of Bits 플러그인 4개(static-analysis, differential-review, sharp-edges, supply-chain-risk-auditor)는 `claude plugin install <이름>@trailofbits`. choreograph, review-animations, animation-performance, web-design-guidelines, untangle-codebase는 `~/.agents/skills`에 이미 있던 것을 `~/.claude/skills`에 링크했다. reanimate, explainer-video, directing-stickman-videos는 처음 쓸 때 bun, Node 패키지, Chromium, ffmpeg 준비가 필요할 수 있다(직원은 설치하지 않고 보고한다).
+
+## 3D CAD 직원 (2026-12-26)
+
+전용 도구(CadQuery)를 써서 `cad`를 새로 뒀다. 파일(STEP, STL)까지만 만들고 슬라이싱과 출력은 맡지 않는다.
+
+스킬은 kerryhatcher/cad-skills(MIT, 커밋 `506bdce`)의 `cadquery`, `print-prep`만 코드를 읽고 `~/.claude/skills`에 복사했다. `printability.py`의 `BEDS`에 `ENDER5`(220×220×270) 한 줄을 더했다. 스킬을 다시 받으면 이 줄도 다시 넣는다. 스크립트는 `uv run`으로 돌고, 처음 한 번 CadQuery를 내려받는다.
