@@ -18,7 +18,7 @@
 | lead | 도토리 | 팀장·지휘 | acorn | fable | high | superpowers:dispatching-parallel-agents, paseo | 전부 |
 | security | 고슴도치 | 보안 리뷰 | hedgehog | opus | medium | differential-review, sharp-edges, supply-chain-risk-auditor, static-analysis:semgrep (Trail of Bits 플러그인) | 편집 도구 없음 (`disallowedTools`) |
 | desktop-qa | 꽃게 | 데스크톱 앱 QA | crab | sonnet | medium | agent-desktop-macos, superpowers:verification-before-completion | 전부 |
-| cad | 달팽이 | 3D CAD | snail | opus | medium | cad, functional-3dprint-design, print-prep, fea | 전부 (프린터와 SSH는 훅이 막음) |
+| cad | 달팽이 | 3D CAD | snail | opus | medium | cad, functional-3dprint-design, print-prep, fea, print-checklist | 전부 (프린터와 SSH는 훅이 막음) |
 
 모델 기본값: 팀장은 fable, 직원은 opus(가벼운 직무는 sonnet), haiku는 쓰지 않는다. effort는 팀장 high, 직원 medium이다. 팀장이 생각하고 결정해 브리핑에 담고, 직원은 브리핑대로만 하고 브리핑 밖 결정은 질문으로 돌려준다. `builder`만 목표에 꼭 필요한 수정을 스스로 하고 보고한다. 13명 모두 `permissionMode: bypassPermissions`로 권한을 묻지 않고 돈다.
 
@@ -179,5 +179,7 @@ grep 'does not recognize' "$P/debug.log"   # 직원마다 "displayName", "role",
 - `cad`, `fea`: earthtojake/text-to-cad 0.11.30(커밋 `284418e`). 플러그인으로 깔면 안 쓰는 스킬까지 9개가 모든 세션에 붙어서 두 폴더만 넣었다. 실행 프로그램은 `uv tool install --python 3.13 cad==0.11.30`으로 깔았다. 버전을 고정해야 스스로 올라가 스킬과 어긋나지 않는다. 사용 통계는 `cad telemetry off`로 껐다.
 - `functional-3dprint-design`: tamer-afifi/3d-print-design-skill(커밋 `c354145`). `helpers/fit_test.py`를 CadQuery에서 build123d로 옮겼다.
 - `print-prep`: kerryhatcher/cad-skills(커밋 `506bdce`). `printability.py`의 `BEDS`에 `ENDER5`(220×220×270) 한 줄을 더했다.
+
+- `print-checklist`: 직접 만든 것(`skills/print-checklist/`). `scripts/install-crew.sh`가 `~/.claude/skills`에 링크한다. 실제로 난 출력 실수를 모으고, `gcode_check.py`가 이음매 위치, 속 채움 변화, 팬을 G-code에서 잰다. 달팽이는 슬라이싱을 하지 않으므로, 홈서버의 슬라이스 스크립트도 같은 검사기를 돌린다. 검사기를 고치면 서버에도 다시 복사한다.
 
 처음에 쓰던 `cadquery`는 같은 일을 하는 `cad`로 바꾸면서 뺐다.
