@@ -211,9 +211,12 @@ interface SessionRowProps {
 
 function SessionRow({ row: { s, host }, place, shownOn, accounts, crew, now, subsOpen, onToggleSubs, members }: SessionRowProps) {
   const [note, setNote] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const flash = (m: string) => {
     setNote(m);
-    setTimeout(() => setNote(null), 2500);
+    // An earlier message's timer must not cut this one short.
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(null), 2500);
   };
   const open = () =>
     invoke("open_agent", { hostId: host.id, agentId: s.agentId })

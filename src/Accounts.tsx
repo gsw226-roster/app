@@ -126,7 +126,10 @@ export function Accounts({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const refresh = () => invoke<AccountInfo[]>("accounts_list").then(setAccounts);
+  const refresh = () =>
+    invoke<AccountInfo[]>("accounts_list")
+      .then(setAccounts)
+      .catch((e) => setMsg(String(e)));
   useEffect(() => {
     ref.current?.showModal();
     refresh();
